@@ -75,7 +75,7 @@ class SceneSpec(Model):
     def check(self):
         from .expression import compile_expression
         if self.kind not in REGISTRY:
-            from . import science, advanced, topology_lab, pde  # register domain models lazily
+            from . import science, advanced, topology_lab, pde, discrete  # register domain models lazily
         if self.kind not in REGISTRY: raise ValueError("Unknown scene kind")
         names=tuple(p.name for p in self.parameters)
         if len(set(names))!=len(names): raise ValueError("Duplicate parameter")

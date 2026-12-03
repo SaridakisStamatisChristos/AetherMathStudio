@@ -64,6 +64,7 @@ def estimate_work(s):
     if s.kind in ("mandelbrot","julia"):return m.width*m.height*m.iterations
     if s.kind=="ode":return m.steps*len(m.initial)*8
     if s.kind in ("heat","wave"):return m.resolution*(m.steps+1)
+    if s.kind=="cellular":return m.width*m.height*(m.steps+1)*8
     if hasattr(m,"resolution"):return m.resolution**2
     return getattr(m,"samples",1000)
 

@@ -1,0 +1,10 @@
+{
+  "id": "fibonacci",
+  "kind": "combinatorics",
+  "title": "Exact Fibonacci recurrence",
+  "model": {
+    "mode": "fibonacci",
+    "terms": 50
+  },
+  "description": "Change recurrence coefficients in linear mode; values are decimal strings."
+}

@@ -95,7 +95,8 @@ def compute_scene(spec,*,cancel=lambda:False):
     from .advanced import HANDLERS as advanced_handlers
     from .topology_lab import HANDLERS as topology_handlers
     from .pde import HANDLERS as pde_handlers
-    handler=(science_handlers|advanced_handlers|topology_handlers|pde_handlers).get(spec.kind,_plots)
+    from .discrete import HANDLERS as discrete_handlers
+    handler=(science_handlers|advanced_handlers|topology_handlers|pde_handlers|discrete_handlers).get(spec.kind,_plots)
     r=handler(spec,cancel)
     if cancel(): raise InterruptedError("Cancelled")
     invalid=sum(int((~np.isfinite(a)).sum()) for a in r.arrays.values())

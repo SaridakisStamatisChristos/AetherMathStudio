@@ -1,0 +1,12 @@
+{
+  "id": "cellular-glider",
+  "kind": "cellular",
+  "title": "Cellular automata — glider",
+  "model": {
+    "width": 24,
+    "height": 24,
+    "steps": 24,
+    "pattern": "glider"
+  },
+  "description": "Synchronous binary Life; choose tick via frame and export an AetherLife checkpoint using CLI."
+}

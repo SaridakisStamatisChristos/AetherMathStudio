@@ -12,7 +12,7 @@ def main(argv=None):
     sub=p.add_subparsers(dest="cmd",required=True)
     sub.add_parser("doctor")
     v=sub.add_parser("validate");v.add_argument("scene")
-    for cmd in ("render","compute","animate","sweep"):
+    for cmd in ("render","compute","animate","sweep","aetherlife"):
         c=sub.add_parser(cmd);c.add_argument("scene");c.add_argument("--output",required=True)
         if cmd=="render":
             c.add_argument("--format",choices=["png","svg","pdf","csv","json","npz"],default="png")
@@ -48,9 +48,13 @@ def main(argv=None):
         else:
             s=validate_scene(raw)
             if a.cmd=="validate":print(canonical(s.model_dump(mode="json")).decode());return 0
-            if a.cmd=="compute":result=export(s,"json",a.output)
+            if a.cmd=="aetherlife":
+                from .discrete import aetherlife_checkpoint
+                atomic_write(a.output,aetherlife_checkpoint(s,compute_scene(s)))
+                result={}
+            elif a.cmd=="compute":result=export(s,"json",a.output)
             else:result=export(s,a.format,a.output,RenderSpec(width=a.width,height=a.height,dpi=a.dpi,transparent=a.transparent))
         print(json.dumps({"status":"success","output":a.output}));return 0
-    except (ValueError,OSError,RuntimeError) as e:
+    except (ValueError,OSError,RuntimeError,ImportError) as e:
         print(str(e),file=sys.stderr);return 2
 if __name__=="__main__":raise SystemExit(main())

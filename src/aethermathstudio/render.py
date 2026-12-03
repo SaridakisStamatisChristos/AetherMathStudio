@@ -55,7 +55,8 @@ def render_scene(result,view,spec=None,format="png"):
             from .advanced_render import RENDERERS as advanced_renderers
             from .topology_render import RENDERERS as topology_renderers
             from .pde_render import RENDERERS as pde_renderers
-            (RENDERERS|advanced_renderers|topology_renderers|pde_renderers)[k](fig,ax,result,fg)
+            from .discrete_render import RENDERERS as discrete_renderers
+            (RENDERERS|advanced_renderers|topology_renderers|pde_renderers|discrete_renderers)[k](fig,ax,result,fg)
         if view.equal or k=="geometry_surface":
             if is3:
                 if all(q in a for q in "xyz"):
