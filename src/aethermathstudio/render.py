@@ -52,7 +52,8 @@ def render_scene(result,view,spec=None,format="png"):
             ax.plot_surface(a["x"],a["y"],a["z"],cmap="viridis",linewidth=0,antialiased=True,rcount=160,ccount=160)
         else:
             from .science_render import RENDERERS
-            RENDERERS[k](fig,ax,result,fg)
+            from .advanced_render import RENDERERS as advanced_renderers
+            (RENDERERS|advanced_renderers)[k](fig,ax,result,fg)
         if view.equal or k=="geometry_surface":
             if is3:
                 if all(q in a for q in "xyz"):
