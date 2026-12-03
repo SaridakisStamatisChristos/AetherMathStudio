@@ -74,6 +74,8 @@ class SceneSpec(Model):
     @model_validator(mode="after")
     def check(self):
         from .expression import compile_expression
+        if self.kind not in REGISTRY:
+            from . import science  # register science models lazily
         if self.kind not in REGISTRY: raise ValueError("Unknown scene kind")
         names=tuple(p.name for p in self.parameters)
         if len(set(names))!=len(names): raise ValueError("Duplicate parameter")
@@ -81,6 +83,7 @@ class SceneSpec(Model):
         m=cls.model_validate(self.model)
         expr=getattr(m,"expressions",())
         if count is not None and len(expr)!=count: raise ValueError("Wrong expression count")
+        if self.kind=="ode": variables=variables[:len(expr)+1]
         for e in expr: compile_expression(e,variables+names,self.kind=="complex")
         return self
     def typed_model(self): return REGISTRY[self.kind][0].model_validate(self.model)

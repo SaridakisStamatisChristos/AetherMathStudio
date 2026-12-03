@@ -86,7 +86,8 @@ def compute_scene(spec,*,cancel=lambda:False):
     spec=validate_scene(spec.model_dump(mode="json"))
     if cancel(): raise InterruptedError("Cancelled")
     start=time.perf_counter()
-    handler=HANDLERS.get(spec.kind,_plots)
+    from .science import HANDLERS as science_handlers
+    handler=science_handlers.get(spec.kind,_plots)
     r=handler(spec,cancel)
     if cancel(): raise InterruptedError("Cancelled")
     invalid=sum(int((~np.isfinite(a)).sum()) for a in r.arrays.values())

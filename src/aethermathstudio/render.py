@@ -44,9 +44,9 @@ def render_scene(result,view,spec=None,format="png"):
             ax.set_aspect("equal",adjustable="box")
         elif k in ("surface_3d","parametric_surface","geometry_surface"):
             ax.plot_surface(a["x"],a["y"],a["z"],cmap="viridis",linewidth=0,antialiased=True,rcount=160,ccount=160)
-        elif k in EXTRA_RENDERERS:
-            EXTRA_RENDERERS[k](fig,ax,result,fg)
-        else:raise ValueError("No renderer for scene kind")
+        else:
+            from .science_render import RENDERERS
+            RENDERERS[k](fig,ax,result,fg)
         if view.equal:
             if is3:
                 spans=[float(np.ptp(a[q][np.isfinite(a[q])])) if np.isfinite(a[q]).any() else 1 for q in "xyz"]
