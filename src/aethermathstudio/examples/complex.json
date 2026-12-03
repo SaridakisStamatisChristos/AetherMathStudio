@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "complex",
+  "kind": "complex",
+  "title": "Complex domain coloring",
+  "model": {
+    "expressions": [
+      "(z^2-1)/(z^2+1)"
+    ]
+  },
+  "description": "Hue gives argument, brightness magnitude; poles are nonfinite only if sampled.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "polygon",
+  "kind": "geometry",
+  "title": "Polygon area",
+  "model": {
+    "vertices": [
+      [
+        0,
+        0
+      ],
+      [
+        2,
+        0
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        0,
+        2
+      ]
+    ]
+  },
+  "description": "Move vertices and inspect signed shoelace area. Crossings invalidate ordinary area.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

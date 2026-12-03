@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "area",
+  "kind": "calculus",
+  "title": "Area between curves",
+  "model": {
+    "expressions": [
+      "x",
+      "x^2"
+    ],
+    "x_domain": [
+      -1,
+      2
+    ],
+    "point": 0.5
+  },
+  "description": "Difference can be negative; signed integral and absolute area are distinct.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "saddle",
+  "kind": "surface_3d",
+  "title": "Saddle surface",
+  "model": {
+    "expressions": [
+      "x^2-y^2"
+    ]
+  },
+  "description": "Rotate to observe opposite curvature directions.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

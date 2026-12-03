@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "shear",
+  "kind": "matrix",
+  "title": "Matrix shear",
+  "model": {
+    "matrix": [
+      [
+        1,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "vector": [
+      1,
+      1
+    ]
+  },
+  "description": "Edit matrix entries. Dashed vectors show original directions.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

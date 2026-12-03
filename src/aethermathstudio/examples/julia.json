@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "julia",
+  "kind": "julia",
+  "title": "Julia family",
+  "model": {
+    "width": 512,
+    "height": 512,
+    "iterations": 200,
+    "c": [
+      -0.8,
+      0.156
+    ],
+    "x_domain": [
+      -1.6,
+      1.6
+    ]
+  },
+  "description": "Edit the complex constant c; escape radius is documented.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

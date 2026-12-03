@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "tangent",
+  "kind": "calculus",
+  "title": "Tangent and derivative",
+  "model": {
+    "expressions": [
+      "sin(x)"
+    ],
+    "point": 0.5
+  },
+  "description": "Move the tangent point; the numerical derivative is only an estimate.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

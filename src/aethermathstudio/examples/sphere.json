@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "sphere",
+  "kind": "parametric_surface",
+  "title": "Sphere",
+  "model": {
+    "expressions": [
+      "sin(v)*cos(u)",
+      "sin(v)*sin(u)",
+      "cos(v)"
+    ],
+    "x_domain": [
+      0,
+      6.283185307179586
+    ],
+    "y_domain": [
+      0,
+      3.141592653589793
+    ]
+  },
+  "description": "Azimuth u and polar v; poles are degenerate coordinate seams.",
+  "parameters": [],
+  "view": {
+    "equal": true
+  },
+  "seed": 42
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "predator-prey",
+  "kind": "ode",
+  "title": "Predator and prey",
+  "model": {
+    "expressions": [
+      "1.5*x-x*y",
+      "x*y-3*y"
+    ],
+    "initial": [
+      [
+        2,
+        1
+      ]
+    ],
+    "t_domain": [
+      0,
+      20
+    ],
+    "steps": 1000
+  },
+  "description": "Lotka–Volterra phase portrait, sensitivity to initial conditions.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

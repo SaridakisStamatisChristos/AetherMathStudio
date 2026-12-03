@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "saddle-contour",
+  "kind": "implicit_2d",
+  "title": "Saddle contours",
+  "model": {
+    "expressions": [
+      "x*y"
+    ],
+    "level": 0
+  },
+  "description": "Change level to inspect ambiguity near the origin.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

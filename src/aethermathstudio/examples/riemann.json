@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "riemann",
+  "kind": "calculus",
+  "title": "Riemann refinement",
+  "model": {
+    "expressions": [
+      "x^2"
+    ],
+    "x_domain": [
+      0,
+      2
+    ],
+    "point": 1,
+    "rectangles": 12
+  },
+  "description": "Increase rectangles to compare midpoint sums and integral estimates.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

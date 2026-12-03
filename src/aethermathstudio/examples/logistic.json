@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "logistic",
+  "kind": "ode",
+  "title": "Logistic growth",
+  "model": {
+    "expressions": [
+      "x*(1-x)"
+    ],
+    "initial": [
+      [
+        0.1
+      ],
+      [
+        0.5
+      ]
+    ],
+    "t_domain": [
+      0,
+      10
+    ],
+    "steps": 300,
+    "view_mode": "time"
+  },
+  "description": "Change initial population and observe saturation.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

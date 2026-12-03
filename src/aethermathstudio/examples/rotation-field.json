@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "rotation-field",
+  "kind": "field",
+  "title": "Rotational vector field",
+  "model": {
+    "expressions": [
+      "-y",
+      "x"
+    ]
+  },
+  "description": "Curl is two; divergence is zero. Streamlines use a frozen sampled field.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

@@ -1,0 +1,50 @@
+{
+  "scene": {
+    "schema_version": 1,
+    "id": "lorenz",
+    "kind": "ode",
+    "title": "Lorenz attractor",
+    "model": {
+      "expressions": [
+        "10*(y-x)",
+        "x*(rho-z)-y",
+        "x*y-8*z/3"
+      ],
+      "initial": [
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "t_domain": [
+        0,
+        25
+      ],
+      "steps": 2000
+    },
+    "description": "Change rho; long chaotic paths are tolerance-sensitive.",
+    "parameters": [
+      {
+        "name": "rho",
+        "value": 28,
+        "min": 10,
+        "max": 40,
+        "step": 0.5
+      }
+    ],
+    "view": {},
+    "seed": 42
+  },
+  "parameter": "rho",
+  "values": [
+    15,
+    20,
+    28,
+    35
+  ],
+  "metrics": [
+    "final_state",
+    "rhs_calls"
+  ]
+}

@@ -1,0 +1,201 @@
+"""Headless publishing, deterministic sweeps and timeline rendering."""
+import csv,hashlib,io,json,math,os,shutil,subprocess,tempfile,time
+from pathlib import Path
+from typing import Literal
+import numpy as np
+from pydantic import Field,model_validator
+from .schema import Model,SceneSpec,RenderSpec,Finite,validate_scene
+from .core import compute_scene,canonical,digest
+from .render import render_scene
+from .projects import atomic_write
+
+def finite_data(a):
+    a=np.asarray(a)
+    if np.iscomplexobj(a):return {"real":finite_data(a.real),"imag":finite_data(a.imag)}
+    if a.dtype.kind=="f":
+        b=a.astype(object);b[~np.isfinite(a)]=None;return b.tolist()
+    return a.tolist()
+
+def payload(s,r):
+    return {"scene":s.model_dump(mode="json"),"metrics":r.metrics,"diagnostics":r.diagnostics,
+      "manifest":r.manifest,"arrays":{k:finite_data(v) for k,v in r.arrays.items()}}
+
+def export_bytes(s,r,fmt,render=None):
+    if fmt in ("png","svg","pdf"):return render_scene(r,s.view,render,fmt)
+    if fmt=="json":return canonical(payload(s,r))
+    if fmt=="npz":
+        b=io.BytesIO();arrays={}
+        for k,v in r.arrays.items():
+            arrays[k]=np.where(np.isfinite(v),v,0);arrays[k+"__valid"]=np.isfinite(v)
+        arrays["__manifest"]=np.frombuffer(canonical(r.manifest),dtype=np.uint8)
+        np.savez_compressed(b,**arrays);return b.getvalue()
+    if fmt=="csv":
+        b=io.StringIO();w=csv.writer(b);w.writerow(["array","index","real","imag","valid"])
+        for k,a in r.arrays.items():
+            for i,v in enumerate(a.flat):
+                valid=bool(np.isfinite(v));w.writerow([k,i,str(v.real) if valid else "",str(v.imag) if valid and np.iscomplexobj(a) else "",int(valid)])
+        return b.getvalue().encode()
+    raise ValueError("Unsupported export format")
+
+def artifact_info(p):
+    p=Path(p);return {"path":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+
+def export(s,fmt,path,render=None):
+    r=compute_scene(s);path=Path(path)
+    atomic_write(path,export_bytes(s,r,fmt,render))
+    return {"result":r.manifest,"artifact":artifact_info(path)}
+
+class Sweep(Model):
+    scene:SceneSpec
+    parameter:str
+    values:tuple[Finite,...]=Field(min_length=1,max_length=100)
+    metrics:tuple[str,...]=Field(default=("valid_fraction","min","max","mean"),min_length=1,max_length=20)
+    continue_on_error:bool=False
+    @model_validator(mode="after")
+    def check(self):
+        p=next((x for x in self.scene.parameters if x.name==self.parameter),None)
+        if p is None or any(not p.min<=v<=p.max for v in self.values):raise ValueError("Invalid sweep parameter or values")
+        return self
+
+def changed(s,name,value):
+    raw=s.model_dump(mode="json")
+    if name.startswith("view."):
+        key=name.split(".",1)[1]
+        if key not in ("azimuth","elevation"):raise ValueError("Unsupported view track")
+        raw["view"][key]=value
+    elif name.startswith("model."):
+        key=name.split(".",1)[1]
+        if key not in ("point","rectangles"):raise ValueError("Unsupported model track")
+        raw["model"][key]=int(value) if key=="rectangles" and value==int(value) else value
+    else:
+        p=next((p for p in raw["parameters"] if p["name"]==name),None)
+        if p is None:raise ValueError("Unknown parameter")
+        p["value"]=value
+    return validate_scene(raw)
+
+def sweep(spec,cancel=lambda:False):
+    rows=[]
+    for i,v in enumerate(spec.values):
+        if cancel():raise InterruptedError("Cancelled")
+        start=time.perf_counter()
+        try:
+            r=compute_scene(changed(spec.scene,spec.parameter,v),cancel=cancel)
+            a=next((r.arrays[k] for k in ("y0","z","paths","counts","density","y","value","sample","transformed","points") if k in r.arrays),None)
+            if a is None:a=next(iter(r.arrays.values()))
+            if np.iscomplexobj(a):a=np.abs(a)
+            finite=a[np.isfinite(a)]
+            metrics={"valid_fraction":float(len(finite)/a.size) if a.size else None,
+              "min":float(finite.min()) if finite.size else None,"max":float(finite.max()) if finite.size else None,
+              "mean":float(finite.mean()) if finite.size else None,**r.metrics}
+            if set(spec.metrics)-set(metrics):raise ValueError("Unsupported metric: "+str(set(spec.metrics)-set(metrics)))
+            row={"index":i,"value":v,"status":"success","metrics":{k:metrics[k] for k in spec.metrics},
+               "diagnostics":r.diagnostics,"data_sha256":r.manifest["data_sha256"]}
+        except InterruptedError:raise
+        except Exception as e:
+            if not spec.continue_on_error:raise
+            row={"index":i,"value":v,"status":"failed","error":str(e),"metrics":{}}
+        row["elapsed_seconds"]=time.perf_counter()-start;rows.append(row)
+    return {"spec":spec.model_dump(mode="json"),"seed_strategy":"fixed per run","rows":rows}
+
+def publish_sweep(spec,path):
+    path=Path(path)
+    if path.exists():raise FileExistsError(path)
+    report=sweep(spec)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        stage=Path(tmp)/"sweep";stage.mkdir()
+        (stage/"report.json").write_bytes(canonical(report))
+        b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics,"data_sha256"])
+        for row in report["rows"]:w.writerow([row["index"],row["value"],row["status"],*(json.dumps(row["metrics"].get(k)) for k in spec.metrics),row.get("data_sha256","")])
+        (stage/"report.csv").write_text(b.getvalue(),encoding="utf-8")
+        stage.rename(path)
+    return report
+
+class Keyframe(Model):
+    time:float=Field(ge=0,allow_inf_nan=False)
+    value:Finite
+class Track(Model):
+    property:str
+    keyframes:tuple[Keyframe,...]=Field(min_length=2,max_length=100)
+    interpolation:Literal["linear","step","smoothstep"]="linear"
+    @model_validator(mode="after")
+    def check(self):
+        if any(a.time>=b.time for a,b in zip(self.keyframes,self.keyframes[1:])):raise ValueError("Keyframes must increase")
+        return self
+class Timeline(Model):
+    scene:SceneSpec
+    duration:float=Field(gt=0,le=900,allow_inf_nan=False)
+    fps:int=Field(default=24,ge=1,le=60)
+    tracks:tuple[Track,...]=Field(min_length=1,max_length=16)
+    render:RenderSpec=RenderSpec(width=1280,height=720)
+    @model_validator(mode="after")
+    def check(self):
+        frames=self.duration*self.fps
+        if not frames.is_integer() or not 1<=frames<=900:raise ValueError("Timeline needs integral 1..900 frames")
+        if frames*self.render.width*self.render.height>2_000_000_000:raise ValueError("Animation pixel budget")
+        if len({t.property for t in self.tracks})!=len(self.tracks):raise ValueError("Duplicate timeline property")
+        for t in self.tracks:
+            if t.keyframes[0].time!=0 or t.keyframes[-1].time!=self.duration:raise ValueError("Track must cover timeline")
+            for k in t.keyframes:changed(self.scene,t.property,k.value)
+            if t.property=="model.rectangles" and t.interpolation!="step":raise ValueError("Integer refinement needs step interpolation")
+        return self
+    def at(self,time):
+        if not 0<=time<=self.duration:raise ValueError("Timeline time out of range")
+        scene=self.scene
+        for t in self.tracks:
+            k=t.keyframes
+            for a,b in zip(k,k[1:]):
+                if time<b.time:
+                    u=(time-a.time)/(b.time-a.time)
+                    if t.interpolation=="step":u=0
+                    elif t.interpolation=="smoothstep":u=u*u*(3-2*u)
+                    value=a.value+(b.value-a.value)*u;break
+            else:value=k[-1].value
+            scene=changed(scene,t.property,value)
+        return scene
+
+def probe_video(path):
+    probe=shutil.which("ffprobe")
+    if not probe:raise RuntimeError("ffprobe missing")
+    out=subprocess.run([probe,"-v","error","-count_frames","-select_streams","v:0","-show_streams","-of","json",str(path)],capture_output=True,check=True,timeout=60)
+    return json.loads(out.stdout)["streams"][0]
+
+def animate(timeline,path,video=True,cancel=lambda:False):
+    path=Path(path)
+    if path.exists():raise FileExistsError(path)
+    if video and (not shutil.which("ffmpeg") or not shutil.which("ffprobe")):raise RuntimeError("FFmpeg/ffprobe missing; use frames instead")
+    if video and (timeline.render.width%2 or timeline.render.height%2):raise ValueError("H.264 requires even dimensions")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    n=int(timeline.duration*timeline.fps)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        stage=Path(tmp);frames=stage/"frames";frames.mkdir();records=[];total=0
+        for i in range(n):
+            if cancel():raise InterruptedError("Cancelled")
+            s=timeline.at(i/timeline.fps);r=compute_scene(s,cancel=cancel)
+            p=frames/f"frame_{i:06d}.png";p.write_bytes(render_scene(r,s.view,timeline.render))
+            total+=p.stat().st_size
+            if total>2*1024**3:raise ValueError("Frame disk budget exceeded")
+            records.append({**artifact_info(p),"scene_sha256":r.manifest["scene_sha256"],"data_sha256":r.manifest["data_sha256"]})
+        manifest={"timeline":timeline.model_dump(mode="json"),"frames":records,"fps":timeline.fps,"color_space":"sRGB figure input","frame_convention":"i/fps, endpoint excluded"}
+        if video:
+            p=stage/"video.mp4"
+            cmd=[shutil.which("ffmpeg"),"-v","error","-nostdin","-framerate",str(timeline.fps),"-i",str(frames/"frame_%06d.png"),
+                 "-c:v","libx264","-pix_fmt","yuv420p","-threads","2",str(p)]
+            with subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as process:
+                try:
+                    deadline=time.monotonic()+300
+                    while process.poll() is None:
+                        if cancel() or time.monotonic()>deadline:raise InterruptedError("Encode cancelled or timed out")
+                        time.sleep(.1)
+                    if process.returncode:raise RuntimeError("FFmpeg encode failed")
+                finally:
+                    if process.poll() is None:process.kill();process.wait()
+            probe=probe_video(p)
+            if int(probe["nb_read_frames"])!=n or probe["codec_name"]!="h264" or probe["pix_fmt"]!="yuv420p" or abs(float(probe["duration"])-timeline.duration)>1/timeline.fps:
+                raise RuntimeError("Encoded video failed verification")
+            manifest["video"]={**artifact_info(p),"probe":probe}
+            atomic_write(path,p.read_bytes())
+            atomic_write(path.with_suffix(path.suffix+".json"),canonical(manifest))
+        else:
+            (frames/"manifest.json").write_bytes(canonical(manifest));frames.rename(path)
+    return manifest

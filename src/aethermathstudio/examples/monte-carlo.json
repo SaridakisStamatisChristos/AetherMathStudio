@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "monte-carlo",
+  "kind": "probability",
+  "title": "Monte Carlo π",
+  "model": {
+    "distribution": "monte_carlo",
+    "sample_count": 4000
+  },
+  "description": "Seeded quarter-circle estimate with Wilson interval.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

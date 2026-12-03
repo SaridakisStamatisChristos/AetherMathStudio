@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "normal",
+  "kind": "probability",
+  "title": "Normal distribution",
+  "model": {
+    "distribution": "normal",
+    "a": 0,
+    "b": 1
+  },
+  "description": "Compare PDF, CDF and seeded density histogram. Tails are truncated in the graph.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

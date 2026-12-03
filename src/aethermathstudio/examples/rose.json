@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "rose",
+  "kind": "polar",
+  "title": "Polar rose",
+  "model": {
+    "expressions": [
+      "cos(5*t)"
+    ]
+  },
+  "description": "Negative radii reverse the direction of a point.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "circle",
+  "kind": "implicit_2d",
+  "title": "Implicit unit circle",
+  "model": {
+    "expressions": [
+      "x^2+y^2"
+    ],
+    "level": 1
+  },
+  "description": "Contour at level 1; finite grid approximates the circle.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

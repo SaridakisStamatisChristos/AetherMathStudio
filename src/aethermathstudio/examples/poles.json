@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "poles",
+  "kind": "function_2d",
+  "title": "Rational poles",
+  "model": {
+    "expressions": [
+      "1/(x^2-1)"
+    ],
+    "x_domain": [
+      -3,
+      3
+    ]
+  },
+  "description": "Zoom near ±1. Midpoint heuristics break suspected poles but cannot certify continuity.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}
