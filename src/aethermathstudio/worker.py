@@ -6,6 +6,16 @@ from .core import compute_scene,canonical
 from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info,provenance,sweep_plot
 from .symbolic import symbolic
 
+def sampled_rows(arrays):
+    # Expose bounded, aligned actual coordinates from the numerical result.
+    import numpy as np
+    x=arrays.get("x")
+    if x is None or x.ndim!=1:return None
+    keys=[k for k in ("x","y0","y1","y2","y","z","slice","reconstruction","curvature") if k in arrays and arrays[k].shape==x.shape and not np.iscomplexobj(arrays[k])]
+    if len(keys)<2:return None
+    ids=np.linspace(0,len(x)-1,min(len(x),200),dtype=int)
+    return {"indices":ids.tolist(),"columns":{k:finite_data(arrays[k][ids]) for k in keys}}
+
 def run(root,raw):
     cancel=lambda:(root/"cancel").exists()
     kind=raw["kind"];artifacts={};summary={}
@@ -21,7 +31,7 @@ def run(root,raw):
         write("figure."+fmt,export_bytes(s,r,fmt,render))
         if kind=="export":write("manifest.json",canonical(provenance(s,r,fmt,root/("figure."+fmt),render)))
         summary={"metrics":r.metrics,"diagnostics":r.diagnostics,"manifest":r.manifest,
-          "data":{k:finite_data(v.ravel()[:30]) for k,v in r.arrays.items()}}
+          "samples":sampled_rows(r.arrays),"data":{k:finite_data(v.ravel()[:30]) for k,v in r.arrays.items()}}
     elif kind=="sweep":
         spec=Sweep.model_validate(raw["sweep"]);report=sweep(spec,cancel,progress)
         write("sweep.json",canonical(report))

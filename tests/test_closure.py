@@ -34,3 +34,10 @@ def test_symbolic_substitution():
 def test_endpoint_derivative():
     s=validate_scene({"id":"c","title":"calculus","kind":"calculus","model":{"expressions":["x^2"],"x_domain":[1,2],"point":1}})
     assert compute_scene(s).metrics["derivative"]==pytest.approx(2,abs=1e-8)
+
+def test_sample_coordinates():
+    from aethermathstudio.worker import sampled_rows
+    r=compute_scene(harmonic());rows=sampled_rows(r.arrays)
+    for k,a in rows["columns"].items():
+        np.testing.assert_array_equal(a,r.arrays[k][rows["indices"]])
+    assert len(rows["indices"])<=200

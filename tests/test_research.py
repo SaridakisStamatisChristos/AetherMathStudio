@@ -37,3 +37,17 @@ def test_cpu_fallback(monkeypatch):
     actual,used,errors=history(initial,5,(3,),(2,3),"torus","gpu",lambda:False)
     assert used=="cpu" and errors
     np.testing.assert_equal(actual,expected)
+
+def test_lock_crash_recovery(tmp_path):
+    import subprocess,sys
+    from aethermathstudio.research import acquire_lock
+    p=tmp_path/"lock"
+    script="from aethermathstudio.research import acquire_lock;import sys,time;f=acquire_lock(sys.argv[1] if False else __import__('pathlib').Path(sys.argv[1]));print('locked',flush=True);time.sleep(60)"
+    proc=subprocess.Popen([sys.executable,"-c",script,str(p)],stdout=subprocess.PIPE,text=True)
+    try:
+        assert proc.stdout.readline().strip()=="locked"
+        with pytest.raises(RuntimeError,match="already running"):acquire_lock(p)
+    finally:
+        proc.kill();proc.wait(timeout=10)
+        proc.stdout.close()
+    with acquire_lock(p):pass

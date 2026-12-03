@@ -1,6 +1,6 @@
 """Versioned resumable experiments. Local trusted output directory, no HTTP paths."""
 from pathlib import Path
-import math,os
+import math,os,hashlib,importlib.metadata
 from pydantic import Field,model_validator
 from .schema import Model,SceneSpec,Finite
 from .workflows import Sweep,sweep,estimate_work
@@ -22,6 +22,32 @@ class Experiment(Model):
         if estimate_work(self.scene)*len(self.values)>10_000_000_000:raise ValueError("Experiment work budget")
         return self
 
+def acquire_lock(path):
+    # Keep one stable inode: OS locks are released even if the worker dies.
+    if path.is_symlink():raise ValueError("Symlink lock rejected")
+    f=open(path,"a+b")
+    try:
+        if os.name=="nt":
+            import msvcrt
+            if f.seek(0,2)==0:f.write(b"0");f.flush()
+            f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return f
+    except OSError as e:
+        f.close();raise RuntimeError("Experiment already running") from e
+
+def environment_identity():
+    import numpy,scipy,sympy,platform
+    root=Path(__file__).parent
+    sources={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.glob("*.py"))}
+    optional={}
+    for pkg in ("numba","ripser","cupy","cupy-cuda12x","cupy-cuda13x"):
+        try:optional[pkg]=importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:pass
+    return {"engine":__version__,"source_sha256":digest(sources),"python":platform.python_version(),"numpy":numpy.__version__,"scipy":scipy.__version__,"sympy":sympy.__version__,"optional":optional,"platform":platform.platform()}
+
 def run_experiment(spec,root,resume=False,cancel=lambda:False,progress=lambda done,total:None):
     spec=Experiment.model_validate(spec.model_dump(mode="json") if isinstance(spec,Experiment) else spec)
     root=Path(root)
@@ -29,12 +55,9 @@ def run_experiment(spec,root,resume=False,cancel=lambda:False,progress=lambda do
     if resume:
         if not root.is_dir():raise ValueError("Resume directory not found")
     else:root.mkdir(parents=True,exist_ok=False)
-    root=root.resolve();lock=root/".running"
-    fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+    root=root.resolve();lock=acquire_lock(root/".running")
     try:
-        with os.fdopen(fd,"w") as f:f.write(str(os.getpid()))
-        import numpy,scipy,sympy,platform
-        identity={"schema":1,"engine":__version__,"python":platform.python_version(),"numpy":numpy.__version__,"scipy":scipy.__version__,"sympy":sympy.__version__,"platform":platform.platform(),"spec":spec.model_dump(mode="json")}
+        identity={"schema":1,**environment_identity(),"spec":spec.model_dump(mode="json")}
         signature=digest(identity)
         header={"identity":identity,"sha256":signature}
         path=root/"experiment.json"
@@ -65,4 +88,4 @@ def run_experiment(spec,root,resume=False,cancel=lambda:False,progress=lambda do
         else:atomic_write(p,canonical(report))
         return report
     finally:
-        lock.unlink(missing_ok=True)
+        lock.close()
