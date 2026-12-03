@@ -24,8 +24,14 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             page.on("request",lambda r:external.append(r.url) if not r.url.startswith(base) and not r.url.startswith("blob:") else None)
             page.on("dialog",lambda d:d.accept())
             page.goto(base)
+            def wait(predicate,timeout=90000):
+                deadline=time.monotonic()+timeout/1000
+                while time.monotonic()<deadline:
+                    if predicate():return
+                    page.wait_for_timeout(100)
+                raise AssertionError("Browser state timeout: "+page.locator("#status").inner_text())
             def ready(previous=None):
-                page.wait_for_function("""prev => {const i=document.querySelector('#plot');return document.querySelector('#status').textContent==='succeeded' && i.complete && i.naturalWidth>0 && (!prev || i.getAttribute('src')!==prev)}""",arg=previous,timeout=90000)
+                wait(lambda: page.locator("#status").inner_text()=="succeeded" and page.evaluate("document.querySelector(\'#plot\').complete && document.querySelector(\'#plot\').naturalWidth>0") and (previous is None or page.locator("#plot").get_attribute("src")!=previous))
             ready();assert page.locator("#title").inner_text()=="Harmonic superposition"
             page.screenshot(path=str(evidence/"01-functions-1366.png"),full_page=True)
             old=page.locator("#plot").get_attribute("src")
@@ -36,22 +42,22 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             old=page.locator("#plot").get_attribute("src")
             slider=page.get_by_role("slider",name="a",exact=True);slider.focus();slider.press("End")
             ready(old)
-            page.locator("#save").click();page.wait_for_function("document.querySelector('#dirty').textContent==='Saved'")
+            page.locator("#save").click();wait(lambda: page.locator("#dirty").inner_text()=="Saved")
             selected=page.locator("#projects option").nth(1).get_attribute("value")
             page.reload();ready();page.locator("#projects").select_option(selected);ready()
-            page.wait_for_function("document.querySelector('#dirty').textContent==='Saved'")
+            wait(lambda: page.locator("#dirty").inner_text()=="Saved")
             assert page.get_by_label("Expression 1",exact=True).input_value()=="a*cos(x)"
             page.get_by_role("button",name="Experiment",exact=True).click()
             page.get_by_role("button",name="Run sweep",exact=True).click()
-            page.wait_for_function("document.querySelector('#status').textContent==='succeeded'",timeout=90000)
+            wait(lambda: page.locator("#status").inner_text()=="succeeded")
             assert page.get_by_text("sweep.csv",exact=True).is_visible()
             page.get_by_role("button",name="Timeline",exact=True).click()
             page.get_by_role("button",name="Preview time",exact=True).click()
-            page.wait_for_function("document.querySelector('#stale').textContent.includes('Timeline preview')",timeout=90000)
+            wait(lambda: "Timeline preview" in page.locator("#stale").inner_text())
             page.get_by_role("button",name="Export",exact=True).click()
             page.get_by_label("Width",exact=True).fill("640");page.get_by_label("Height",exact=True).fill("480")
             page.get_by_role("button",name="Export artifact",exact=True).click()
-            page.wait_for_function("document.querySelector('#status').textContent==='succeeded'",timeout=90000)
+            wait(lambda: page.locator("#status").inner_text()=="succeeded")
             with page.expect_download() as download:page.get_by_role("link",name="figure.png",exact=True).click()
             download.value.save_as(evidence/"browser-export.png")
             for title,name in [("Gaussian surface","02-surface"),("Lorenz attractor","03-dynamics"),("Mandelbrot escape times","04-fractal"),("Möbius strip","05-topology"),("Normal distribution","06-probability")]:
@@ -70,7 +76,7 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             page.get_by_role("button",name="New",exact=True).click();ready()
             page.get_by_label("Expression 1",exact=True).fill("__import__('os')")
             page.get_by_label("Expression 1",exact=True).press("Tab");page.locator("#apply").click()
-            page.wait_for_function("document.querySelector('#status').textContent.includes('Forbidden')",timeout=30000)
+            wait(lambda: "Forbidden" in page.locator("#status").inner_text(),30000)
             assert page.locator("#stale").is_visible()
             page.screenshot(path=str(evidence/"08-error-state.png"),full_page=True)
             assert not errors,errors
