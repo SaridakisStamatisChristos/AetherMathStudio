@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             ready(old)
             page.locator("#save").click();wait(lambda: page.locator("#dirty").inner_text()=="Saved")
             selected=page.locator("#projects option").nth(1).get_attribute("value")
-            page.reload();ready();page.locator("#projects").select_option(selected);ready()
+            page.reload();ready();old=page.locator("#plot").get_attribute("src");page.locator("#projects").select_option(selected);ready(old)
             wait(lambda: page.locator("#dirty").inner_text()=="Saved")
             assert page.get_by_label("Expression 1",exact=True).input_value()=="a*cos(x)"
             page.get_by_role("button",name="Experiment",exact=True).click()
@@ -52,6 +52,7 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             wait(lambda: page.locator("#status").inner_text()=="succeeded")
             assert page.get_by_text("sweep.csv",exact=True).is_visible()
             assert page.get_by_alt_text("Recorded sweep metrics").is_visible()
+            old=page.locator("#plot").get_attribute("src");page.locator("#apply").click();ready(old)
             page.get_by_role("button",name="Data",exact=True).click()
             sample=page.get_by_role("slider",name="Sample index");assert sample.is_visible();sample.focus();sample.press("End")
             assert "array_index" in page.locator("#panel").inner_text()
@@ -62,7 +63,7 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             page.get_by_role("button",name="Save timeline",exact=True).click()
             wait(lambda: "Timeline saved" in page.locator("#status").inner_text())
             page.locator("#save").click();wait(lambda: page.locator("#dirty").inner_text()=="Saved")
-            page.reload();ready();page.locator("#projects").select_option(selected);ready()
+            page.reload();ready();old=page.locator("#plot").get_attribute("src");page.locator("#projects").select_option(selected);ready(old)
             page.get_by_role("button",name="Timeline",exact=True).click()
             assert json.loads(page.get_by_label("Keyframe tracks",exact=False).input_value())==tracks
             page.get_by_role("button",name="PNG sequence",exact=True).click()

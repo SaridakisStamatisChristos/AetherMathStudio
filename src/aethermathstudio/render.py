@@ -71,7 +71,7 @@ def draw_panel(fig,result,view,slot,scale):
     if view.annotation_index:
         (ax.text2D if is3 else ax.text)(.5,.015,view.annotations[view.annotation_index-1],transform=ax.transAxes,color=fg,ha="center",va="bottom",fontsize=fs,parse_math=False,bbox={"facecolor":bg,"alpha":.8,"edgecolor":grid})
     for axis in [x for x in fig.axes if x not in previous_axes]:
-        axis.tick_params(colors=fg,labelsize=fs)
+        axis.tick_params(axis="both",which="both",colors=fg,labelsize=fs)
         axis.xaxis.label.set_fontsize(fs);axis.yaxis.label.set_fontsize(fs)
         for line in axis.lines:line.set_linewidth(line.get_linewidth()*scale)
         for text in axis.texts:text.set_parse_math(False)
