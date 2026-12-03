@@ -1,0 +1,30 @@
+{
+  "id": "matrix-3d",
+  "kind": "matrix",
+  "title": "Three-dimensional matrix action",
+  "model": {
+    "matrix": [
+      [
+        1,
+        0.5,
+        0
+      ],
+      [
+        0,
+        1,
+        0.5
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "vector": [
+      1,
+      1,
+      1
+    ]
+  },
+  "description": "Compare original cube and transformed parallelepiped, camera controls and residuals."
+}

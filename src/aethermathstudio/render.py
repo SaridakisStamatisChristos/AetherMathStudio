@@ -19,7 +19,7 @@ def render_scene(result,view,spec=None,format="png"):
         fig=Figure(figsize=(spec.width/spec.dpi,spec.height/spec.dpi),dpi=spec.dpi,facecolor=bg,layout="constrained")
         FigureCanvasAgg(fig)
         k=result.kind;a=result.arrays
-        is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface") or (k=="ode" and "z" in a)
+        is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface") or (k=="ode" and "z" in a) or (k=="matrix" and len(a["vector"])==3)
         ax=fig.add_subplot(111,projection="3d" if is3 else None,facecolor=bg)
         ax.set_title(result.title,color=fg,fontsize=fs+4,pad=14)
         ax.tick_params(colors=fg,labelsize=fs)
@@ -29,7 +29,8 @@ def render_scene(result,view,spec=None,format="png"):
         if is3:
             ax.set_zlabel("z",color=fg);ax.view_init(view.elevation,view.azimuth)
             for axis in (ax.xaxis,ax.yaxis,ax.zaxis):axis.set_pane_color((0.5,0.5,0.5,0.08))
-        ax.grid(view.grid,color=grid,alpha=.55)
+        if view.grid:ax.grid(True,color=grid,alpha=.55)
+        else:ax.grid(False)
         if k=="function_2d":
             for j,key in enumerate(q for q in a if q.startswith("y")):
                 ax.plot(a["x"],a[key],color=COLORS[j],lw=1.8,label=f"f{j+1}(x)")
@@ -47,10 +48,12 @@ def render_scene(result,view,spec=None,format="png"):
         else:
             from .science_render import RENDERERS
             RENDERERS[k](fig,ax,result,fg)
-        if view.equal:
+        if view.equal or k=="geometry_surface":
             if is3:
-                spans=[float(np.ptp(a[q][np.isfinite(a[q])])) if np.isfinite(a[q]).any() else 1 for q in "xyz"]
-                ax.set_box_aspect([max(s,1e-12) for s in spans])
+                if all(q in a for q in "xyz"):
+                    spans=[float(np.ptp(a[q][np.isfinite(a[q])])) if np.isfinite(a[q]).any() else 1 for q in "xyz"]
+                    ax.set_box_aspect([max(s,1e-12) for s in spans])
+                else:ax.set_box_aspect((1,1,1))
             else:ax.set_aspect("equal",adjustable="box")
         if view.legend:
             handles,labels=ax.get_legend_handles_labels()

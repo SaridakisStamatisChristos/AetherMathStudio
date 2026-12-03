@@ -4,30 +4,40 @@ from matplotlib.colors import hsv_to_rgb
 from .render import COLORS
 
 def calculus(fig,ax,r,fg):
-    a=r.arrays;ax.plot(a["x"],a["y"],color=COLORS[0],label="Difference / function")
-    ax.fill_between(a["x"],0,a["y"],alpha=.14,color=COLORS[0])
+    a=r.arrays;ax.plot(a["plot_x"],a["plot_y"],color=COLORS[0],label="Difference / function")
+    ax.fill_between(a["plot_x"],0,a["plot_y"],alpha=.14,color=COLORS[0])
     ax.bar(a["rect_x"],a["rect_y"],width=r.metrics["rectangle_width"],alpha=.22,color=COLORS[2],label="Midpoint rectangles")
     if "tangent" in a:ax.plot(a["x"],a["tangent"],color=COLORS[1],ls="--",label="Tangent")
 def matrix(fig,ax,r,fg):
     a=r.arrays;A=a["matrix"];v=a["vector"];n=len(v)
-    if n==3:
-        # 2D projection is explicitly labeled; full values are exported.
-        ax.set_title(r.title+" | xy projection",color=fg)
+    def line(p,q,**kw):ax.plot(*np.column_stack([p,q]),**kw)
+    origin=np.zeros(n)
     for j in range(n):
         base=np.eye(n)[:,j]
-        ax.plot([0,base[0]],[0,base[1]],ls="--",color=COLORS[j],alpha=.5)
-        ax.arrow(0,0,A[0,j],A[1,j],width=.014,color=COLORS[j],length_includes_head=True)
-    ax.plot([0,v[0]],[0,v[1]],color=fg,ls="--",label="v")
-    ax.plot([0,a["transformed"][0]],[0,a["transformed"][1]],color=COLORS[3],label="Av")
-    lim=max(1,float(np.max(abs(A))),float(np.max(abs(v))),float(np.max(abs(a["transformed"]))))*1.25
-    ax.set(xlim=(-lim,lim),ylim=(-lim,lim),aspect="equal")
+        line(origin,base,ls="--",color=COLORS[j],alpha=.5)
+        line(origin,A[:,j],color=COLORS[j],lw=3)
+    line(origin,v,color=fg,ls="--",label="v")
+    line(origin,a["transformed"],color=COLORS[3],label="Av",lw=2)
+    from itertools import product
+    for bits in product([0,1],repeat=n):
+        p=np.array(bits)
+        for j in range(n):
+            if bits[j]==0:
+                q=p+np.eye(n)[j];line(p,q,color=fg,alpha=.25,ls="--")
+                line(A@p,A@q,color=COLORS[0],alpha=.7)
+    for j,eig in enumerate(a["eigenvalues"]):
+        vec=a["eigenvectors"][:,j]
+        if abs(eig.imag)<1e-10 and np.max(np.abs(vec.imag))<1e-10:line(-vec.real,vec.real,color=COLORS[2],ls=":",lw=1)
+    if n==2:ax.set_aspect("equal")
+    else:ax.set_box_aspect((1,1,1))
 def field(fig,ax,r,fg):
     a=r.arrays;p=a["p"].copy();q=a["q"].copy();mag=a["magnitude"]
     if r.metrics["normalize"]:
         p=np.divide(p,mag,out=np.zeros_like(p),where=mag>0);q=np.divide(q,mag,out=np.zeros_like(q),where=mag>0)
+        p[~np.isfinite(mag)]=np.nan;q[~np.isfinite(mag)]=np.nan
     mesh=ax.quiver(a["x"],a["y"],p,q,mag,cmap="viridis")
     cb=fig.colorbar(mesh,ax=ax,label="Original magnitude");cb.ax.tick_params(colors=fg);cb.ax.yaxis.label.set_color(fg)
-    ax.streamplot(a["x"][0],a["y"][:,0],np.ma.masked_invalid(a["p"]),np.ma.masked_invalid(a["q"]),color=COLORS[0],density=.7,linewidth=.7)
+    for path in a["streamlines"]:ax.plot(path[:,0],path[:,1],color=COLORS[0],lw=.7,alpha=.8)
     ax.set_aspect("equal")
 def ode(fig,ax,r,fg):
     a=r.arrays
@@ -51,8 +61,9 @@ def complex_field(fig,ax,r,fg):
     ax.imshow(rgb,origin="lower",extent=r.metrics["extent"],interpolation="nearest")
     ax.set_xlabel("Re(z) | red: 0, cyan: ±π");ax.set_ylabel("Im(z)")
 def geometry(fig,ax,r,fg):
-    p=r.arrays["vertices"];p=np.vstack([p,p[0]])
-    ax.plot(p[:,0],p[:,1],"o-",color=COLORS[0]);ax.set_aspect("equal")
+    p=r.arrays["vertices"];kind=r.metrics["primitive"]
+    if kind=="polygon":p=np.vstack([p,p[0]])
+    ax.plot(p[:,0],p[:,1],"-" if kind=="circle" else "o-",color=COLORS[0]);ax.set_aspect("equal")
 def topology(fig,ax,r,fg):
     a=r.arrays;v=a["vertices"];angles=np.arange(len(v))*2*np.pi/len(v)
     coords=dict(zip(v,np.column_stack([np.cos(angles),np.sin(angles)])))
@@ -72,8 +83,11 @@ def probability(fig,ax,r,fg):
         if r.metrics["discrete"]:
             ax.stem(a["x"],a["density"],linefmt=COLORS[0],markerfmt="o",basefmt=" ",label="PMF")
         else:
-            ax.hist(a["sample"],bins=r.metrics["bins"],density=True,alpha=.25,color=COLORS[1],label="Sample density")
             ax.plot(a["x"],a["density"],color=COLORS[0],label="PDF")
+        if r.metrics["histogram_mode"]=="density":
+            ax.stairs(a["histogram"],a["bin_edges"],fill=True,alpha=.25,color=COLORS[1],label="Sample density")
+        else:
+            other=ax.twinx();other.stairs(a["histogram"],a["bin_edges"],fill=True,alpha=.25,color=COLORS[1]);other.set_ylabel("Sample count",color=fg);other.tick_params(colors=fg)
         ax.plot(a["x"],a["cdf"],color=COLORS[2],ls="--",label="CDF")
 RENDERERS={"calculus":calculus,"matrix":matrix,"field":field,"ode":ode,"mandelbrot":fractal,"julia":fractal,
 "complex":complex_field,"geometry":geometry,"topology":topology,"probability":probability}

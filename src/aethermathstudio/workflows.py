@@ -22,6 +22,7 @@ def payload(s,r):
 
 def export_bytes(s,r,fmt,render=None):
     if fmt in ("png","svg","pdf"):return render_scene(r,s.view,render,fmt)
+    if fmt in ("json","csv") and sum(a.size for a in r.arrays.values())>2_000_000:raise ValueError("Tabular export element limit; use NPZ for large arrays")
     if fmt=="json":return canonical(payload(s,r))
     if fmt=="npz":
         b=io.BytesIO();arrays={}
@@ -45,6 +46,13 @@ def export(s,fmt,path,render=None):
     atomic_write(path,export_bytes(s,r,fmt,render))
     return {"result":r.manifest,"artifact":artifact_info(path)}
 
+def estimate_work(s):
+    m=s.typed_model()
+    if s.kind in ("mandelbrot","julia"):return m.width*m.height*m.iterations
+    if s.kind=="ode":return m.steps*len(m.initial)*8
+    if hasattr(m,"resolution"):return m.resolution**2
+    return getattr(m,"samples",1000)
+
 class Sweep(Model):
     scene:SceneSpec
     parameter:str
@@ -55,6 +63,7 @@ class Sweep(Model):
     def check(self):
         p=next((x for x in self.scene.parameters if x.name==self.parameter),None)
         if p is None or any(not p.min<=v<=p.max for v in self.values):raise ValueError("Invalid sweep parameter or values")
+        if estimate_work(self.scene)*len(self.values)>2_000_000_000:raise ValueError("Sweep work budget exceeded")
         return self
 
 def changed(s,name,value):
@@ -65,7 +74,10 @@ def changed(s,name,value):
         raw["view"][key]=value
     elif name.startswith("model."):
         key=name.split(".",1)[1]
-        if key not in ("point","rectangles"):raise ValueError("Unsupported model track")
+        if key in ("c_real","c_imag") and s.kind=="julia":
+            c=list(s.typed_model().c);c[0 if key=="c_real" else 1]=value;raw["model"]["c"]=c
+            return validate_scene(raw)
+        if key not in ("point","rectangles","blend"):raise ValueError("Unsupported model track")
         raw["model"][key]=int(value) if key=="rectangles" and value==int(value) else value
     else:
         p=next((p for p in raw["parameters"] if p["name"]==name),None)
@@ -133,6 +145,7 @@ class Timeline(Model):
         frames=self.duration*self.fps
         if not frames.is_integer() or not 1<=frames<=900:raise ValueError("Timeline needs integral 1..900 frames")
         if frames*self.render.width*self.render.height>2_000_000_000:raise ValueError("Animation pixel budget")
+        if frames*estimate_work(self.scene)>2_000_000_000:raise ValueError("Animation numerical work budget")
         if len({t.property for t in self.tracks})!=len(self.tracks):raise ValueError("Duplicate timeline property")
         for t in self.tracks:
             if t.keyframes[0].time!=0 or t.keyframes[-1].time!=self.duration:raise ValueError("Track must cover timeline")
@@ -178,6 +191,7 @@ def animate(timeline,path,video=True,cancel=lambda:False):
             records.append({**artifact_info(p),"scene_sha256":r.manifest["scene_sha256"],"data_sha256":r.manifest["data_sha256"]})
         manifest={"timeline":timeline.model_dump(mode="json"),"frames":records,"fps":timeline.fps,"color_space":"sRGB figure input","frame_convention":"i/fps, endpoint excluded"}
         if video:
+            if path.with_suffix(path.suffix+".json").exists():raise FileExistsError("Video manifest exists")
             p=stage/"video.mp4"
             cmd=[shutil.which("ffmpeg"),"-v","error","-nostdin","-framerate",str(timeline.fps),"-i",str(frames/"frame_%06d.png"),
                  "-c:v","libx264","-pix_fmt","yuv420p","-threads","2",str(p)]

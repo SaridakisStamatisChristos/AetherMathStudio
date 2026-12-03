@@ -37,6 +37,11 @@ def evaluate(spec, expressions, env, shape, complex_mode=False):
     variables=tuple(env)
     return [compile_expression(e,variables,complex_mode).evaluate(env,shape) for e in expressions]
 
+def grid(domain,n):
+    x=np.linspace(*domain,n)
+    if not np.all(np.diff(x)>0):raise ValueError("Grid cannot resolve distinct floating-point coordinates")
+    return x
+
 def line_breaks(x,y,mid):
     # Detect unresolved poles using midpoint disagreement, not a proof of continuity.
     y=np.array(y,copy=True)
@@ -54,7 +59,7 @@ def line_breaks(x,y,mid):
 def _plots(s,cancel):
     m=s.typed_model(); env=s.env(); a={}; d=[]
     if s.kind=="function_2d":
-        x=np.linspace(*m.x_domain,m.samples)
+        x=grid(m.x_domain,m.samples)
         for j,e in enumerate(m.expressions):
             f=compile_expression(e,("x",*env))
             y=f.evaluate({"x":x,**env},x.shape)
@@ -65,12 +70,12 @@ def _plots(s,cancel):
         d.append("Finite midpoint sampling cannot certify continuity or resolve all high frequencies.")
         return SceneResult(s.kind,s.title,a,"uniform endpoints + midpoint pole heuristic",d)
     if s.kind in {"parametric_2d","parametric_3d","polar"}:
-        t=np.linspace(*m.t_domain,m.samples)
+        t=grid(m.t_domain,m.samples)
         vs=evaluate(s,m.expressions,{"t":t,**env},t.shape)
         if s.kind=="polar": vs=[vs[0]*np.cos(t),vs[0]*np.sin(t)]
         a={"t":t,**dict(zip("xyz",vs))}
         return SceneResult(s.kind,s.title,a,"uniform parameter sampling",["Finite samples may miss discontinuities."])
-    x,y=np.meshgrid(np.linspace(*m.x_domain,m.resolution),np.linspace(*m.y_domain,m.resolution),indexing="xy")
+    x,y=np.meshgrid(grid(m.x_domain,m.resolution),grid(m.y_domain,m.resolution),indexing="xy")
     if s.kind=="parametric_surface":
         vs=evaluate(s,m.expressions,{"u":x,"v":y,**env},x.shape)
         a=dict(zip("xyz",vs))
@@ -92,9 +97,10 @@ def compute_scene(spec,*,cancel=lambda:False):
     if cancel(): raise InterruptedError("Cancelled")
     invalid=sum(int((~np.isfinite(a)).sum()) for a in r.arrays.values())
     if invalid:r.diagnostics.append(f"{invalid} nonfinite array entries; exported as masks/nulls.")
+    import scipy,sympy
     r.manifest={"manifest_version":1,"scene_sha256":digest(spec.model_dump(mode="json")),
        "data_sha256":semantic_digest(r.arrays),"engine_version":__version__,"kind":spec.kind,
-       "method":r.method,"seed":spec.seed,"environment":{"python":platform.python_version(),"numpy":np.__version__,"platform":platform.platform()},
+       "method":r.method,"seed":spec.seed,"rng":"PCG64" if spec.kind=="probability" else None,"environment":{"python":platform.python_version(),"numpy":np.__version__,"scipy":scipy.__version__,"sympy":sympy.__version__,"platform":platform.platform()},
        "elapsed_seconds":time.perf_counter()-start,
        "arrays":{k:{"shape":list(a.shape),"dtype":str(a.dtype)} for k,a in r.arrays.items()}}
     return r

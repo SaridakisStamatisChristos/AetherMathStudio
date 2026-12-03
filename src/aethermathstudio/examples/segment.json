@@ -1,0 +1,19 @@
+{
+  "id": "segment",
+  "kind": "geometry",
+  "title": "Distance and linear transformation",
+  "model": {
+    "primitive": "segment",
+    "vertices": [
+      [
+        0,
+        0
+      ],
+      [
+        3,
+        4
+      ]
+    ]
+  },
+  "description": "Edit endpoints and transform. Default Euclidean distance is 5."
+}

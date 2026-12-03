@@ -1,27 +1,14 @@
 {
-  "schema_version": 1,
   "id": "torus",
-  "kind": "parametric_surface",
+  "kind": "geometry_surface",
   "title": "Embedded torus",
   "model": {
-    "expressions": [
-      "(2+.7*cos(v))*cos(u)",
-      "(2+.7*cos(v))*sin(u)",
-      ".7*sin(v)"
-    ],
-    "x_domain": [
-      0,
-      6.283185307179586
-    ],
-    "y_domain": [
-      0,
-      6.283185307179586
-    ]
+    "surface": "torus",
+    "major": 2,
+    "minor": 0.7
   },
-  "description": "Both coordinate seams are periodic; R=2 > r=.7.",
-  "parameters": [],
+  "description": "Both coordinate directions periodic. Require R > r > 0.",
   "view": {
     "equal": true
-  },
-  "seed": 42
+  }
 }

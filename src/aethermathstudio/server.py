@@ -15,13 +15,14 @@ from .jobs import Jobs
 from .expression import compile_expression
 
 class JobRequest(Model):
-    kind:Literal["preview","export","compute","sweep","animation","symbolic"]
+    kind:Literal["preview","export","compute","sweep","animation","symbolic","timeline_preview"]
     scene:SceneSpec|None=None
     render:RenderSpec=RenderSpec(width=1000,height=620)
     format:Literal["png","svg","pdf","csv","json","npz"]="png"
     sweep:Sweep|None=None
     timeline:Timeline|None=None
     video:bool=True
+    time:float=Field(default=0,ge=0,allow_inf_nan=False)
     expression:str|None=Field(default=None,max_length=2048)
     variable:str="x"
     operation:Literal["simplify","differentiate","integrate","substitute"]="differentiate"
@@ -29,7 +30,7 @@ class JobRequest(Model):
     def check(self):
         if self.kind in ("preview","export","compute") and self.scene is None:raise ValueError("Scene required")
         if self.kind=="sweep" and self.sweep is None:raise ValueError("Sweep required")
-        if self.kind=="animation" and self.timeline is None:raise ValueError("Timeline required")
+        if self.kind in ("animation","timeline_preview") and self.timeline is None:raise ValueError("Timeline required")
         if self.kind=="symbolic":
             if self.expression is None:raise ValueError("Expression required")
             compile_expression(self.expression,(self.variable,))
@@ -60,7 +61,7 @@ def create_app(root,port=8765):
             async def receive():return {"type":"http.request","body":bytes(data),"more_body":False}
             request=Request(request.scope,receive)
         response=await call_next(request)
-        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         response.headers["X-Content-Type-Options"]="nosniff"
         response.headers["Cache-Control"]="no-store"
         return response

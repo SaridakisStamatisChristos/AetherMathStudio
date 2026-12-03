@@ -4,7 +4,7 @@ import math
 import re
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Finite = Annotated[float, Field(allow_inf_nan=False)]
+Finite = Annotated[float, Field(strict=True,allow_inf_nan=False)]
 Domain = tuple[Finite,Finite]
 Expr = Annotated[str, Field(min_length=1,max_length=2048)]
 ID = Annotated[str,Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")]
@@ -15,7 +15,7 @@ class Model(BaseModel):
         for k in type(self).model_fields:
             if k.endswith("_domain"):
                 lo,hi=getattr(self,k)
-                if not lo<hi or not math.isfinite(hi-lo): raise ValueError("Domain must be finite and increasing")
+                if not lo<hi or not math.isfinite(hi-lo) or max(abs(lo),abs(hi))>1e100: raise ValueError("Domain must be finite and increasing")
         return self
 
 class Parameter(Model):

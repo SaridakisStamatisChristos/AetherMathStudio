@@ -12,8 +12,8 @@ def run(root,raw):
     def write(name,data):
         if cancel():raise InterruptedError("Cancelled")
         p=root/name;p.write_bytes(data);artifacts[name]=artifact_info(p)
-    if kind in ("preview","export","compute"):
-        s=validate_scene(raw["scene"]);render=RenderSpec.model_validate(raw.get("render",{}))
+    if kind in ("preview","export","compute","timeline_preview"):
+        s=Timeline.model_validate(raw["timeline"]).at(raw["time"]) if kind=="timeline_preview" else validate_scene(raw["scene"]);render=RenderSpec.model_validate(raw.get("render",{}))
         r=compute_scene(s,cancel=cancel)
         fmt=raw.get("format","png") if kind=="export" else ("json" if kind=="compute" else "png")
         write("figure."+fmt,export_bytes(s,r,fmt,render))

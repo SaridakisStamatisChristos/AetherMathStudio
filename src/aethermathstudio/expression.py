@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import ast
 import math
-import operator
+import re,io,tokenize
 import numpy as np
 
 FUNCTIONS = {
@@ -83,8 +83,15 @@ def compile_expression(source, variables=("x",), complex_mode=False):
     if len(variables)>22 or len(set(variables))!=len(variables) or any(
         not v.isidentifier() or v.startswith("_") or v in FUNCTIONS or v in CONSTANTS for v in variables):
         raise ValueError("Invalid variable names")
-    try: tree=ast.parse(source.replace("^","**").strip(),mode="eval")
-    except (SyntaxError,RecursionError) as e: raise ValueError("Invalid expression syntax") from e
+    try:
+        normalized=source.replace("^","**").strip()
+        for tok in tokenize.generate_tokens(io.StringIO(normalized).readline):
+            if tok.type==tokenize.NUMBER and not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",tok.string):
+                raise ValueError("Only decimal/scientific literals are supported")
+            if tok.type==tokenize.COMMENT:raise ValueError("Comments are not expression syntax")
+            if tok.type==tokenize.NAME and not tok.string.isascii():raise ValueError("Only ASCII variable names are supported")
+        tree=ast.parse(normalized,mode="eval")
+    except (SyntaxError,RecursionError,tokenize.TokenError) as e: raise ValueError("Invalid expression syntax") from e
     count=0
     def visit(n,depth=0):
         nonlocal count

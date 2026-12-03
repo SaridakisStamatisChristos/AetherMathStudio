@@ -1,27 +1,14 @@
 {
-  "schema_version": 1,
   "id": "mobius",
-  "kind": "parametric_surface",
+  "kind": "geometry_surface",
   "title": "Möbius strip",
   "model": {
-    "expressions": [
-      "(2+v*cos(u/2))*cos(u)",
-      "(2+v*cos(u/2))*sin(u)",
-      "v*sin(u/2)"
-    ],
-    "x_domain": [
-      0,
-      6.283185307179586
-    ],
-    "y_domain": [
-      -0.5,
-      0.5
-    ]
+    "surface": "mobius",
+    "major": 2,
+    "minor": 0.5
   },
-  "description": "Seam (0,v) corresponds to (2π,-v). A mesh is not a topological proof.",
-  "parameters": [],
+  "description": "Seam (0,v) corresponds to (2π,-v); mesh is not a proof.",
   "view": {
     "equal": true
-  },
-  "seed": 42
+  }
 }
