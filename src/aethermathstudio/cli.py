@@ -12,7 +12,7 @@ def main(argv=None):
     sub=p.add_subparsers(dest="cmd",required=True)
     sub.add_parser("doctor")
     v=sub.add_parser("validate");v.add_argument("scene")
-    for cmd in ("render","compute","animate","sweep","aetherlife","experiment","expand"):
+    for cmd in ("render","compute","animate","sweep","aetherlife","experiment","expand","handoff"):
         c=sub.add_parser(cmd);c.add_argument("scene");c.add_argument("--output",required=True)
         if cmd=="render":
             c.add_argument("--format",choices=["png","svg","pdf","csv","json","npz"],default="png")
@@ -53,7 +53,10 @@ def main(argv=None):
         else:
             s=validate_scene(raw)
             if a.cmd=="validate":print(canonical(s.model_dump(mode="json")).decode());return 0
-            if a.cmd=="expand":
+            if a.cmd=="handoff":
+                from .interop import handoff
+                result=handoff(s,a.output)
+            elif a.cmd=="expand":
                 from .extensions import expand
                 atomic_write(a.output,canonical(expand(s).model_dump(mode="json")));result={}
             elif a.cmd=="aetherlife":
