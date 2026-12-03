@@ -41,10 +41,23 @@ def export_bytes(s,r,fmt,render=None):
 def artifact_info(p):
     p=Path(p);return {"path":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
 
+def provenance(s,r,fmt,path,render=None):
+    import matplotlib
+    spec=render or RenderSpec()
+    return {"result":r.manifest,"artifact":artifact_info(path),"scene":s.model_dump(mode="json"),
+        "format":fmt,"render":spec.model_dump(mode="json") if fmt in ("png","svg","pdf") else None,
+        "renderer":{"name":"Matplotlib/Agg","version":matplotlib.__version__},"diagnostics":r.diagnostics,
+        "metrics":r.metrics}
+
 def export(s,fmt,path,render=None):
     r=compute_scene(s);path=Path(path)
+    if path.with_suffix(path.suffix+'.manifest.json').exists():raise FileExistsError('Export manifest exists')
     atomic_write(path,export_bytes(s,r,fmt,render))
-    return {"result":r.manifest,"artifact":artifact_info(path)}
+    report=provenance(s,r,fmt,path,render)
+    try:atomic_write(path.with_suffix(path.suffix+'.manifest.json'),canonical(report))
+    except BaseException:
+        path.unlink();raise
+    return report
 
 def estimate_work(s):
     m=s.typed_model()

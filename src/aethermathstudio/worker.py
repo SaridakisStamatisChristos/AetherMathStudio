@@ -3,7 +3,7 @@ import json,sys
 from pathlib import Path
 from .schema import validate_scene,RenderSpec
 from .core import compute_scene,canonical
-from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info
+from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info,provenance
 from .symbolic import symbolic
 
 def run(root,raw):
@@ -19,6 +19,7 @@ def run(root,raw):
         r=compute_scene(s,cancel=cancel)
         fmt=raw.get("format","png") if kind=="export" else ("json" if kind=="compute" else "png")
         write("figure."+fmt,export_bytes(s,r,fmt,render))
+        if kind=="export":write("manifest.json",canonical(provenance(s,r,fmt,root/("figure."+fmt),render)))
         summary={"metrics":r.metrics,"diagnostics":r.diagnostics,"manifest":r.manifest,
           "data":{k:finite_data(v.ravel()[:30]) for k,v in r.arrays.items()}}
     elif kind=="sweep":
@@ -40,8 +41,11 @@ def run(root,raw):
             with zipfile.ZipFile(root/"frames.zip","w",zipfile.ZIP_DEFLATED) as z:
                 for p in sorted(path.iterdir()):z.write(p,p.name)
             artifacts["frames.zip"]=artifact_info(root/"frames.zip")
+            for f in summary["frames"]:
+                name=f["path"];artifacts[name]=artifact_info(path/name)
+                (path/name).replace(root/name)
     elif kind=="symbolic":
-        summary=symbolic(raw["expression"],raw.get("variable","x"),raw.get("operation","differentiate"))
+        summary=symbolic(raw["expression"],raw.get("variable","x"),raw.get("operation","differentiate"),value=raw.get("value",1))
     else:raise ValueError("Unknown job type")
     if cancel():raise InterruptedError("Cancelled")
     (root/"result.json").write_bytes(canonical({"summary":summary,"artifacts":artifacts}))

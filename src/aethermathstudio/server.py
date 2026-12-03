@@ -25,6 +25,7 @@ class JobRequest(Model):
     timeline:Timeline|None=None
     video:bool=True
     time:float=Field(default=0,ge=0,allow_inf_nan=False)
+    value:float=Field(default=1,ge=-1e100,le=1e100,allow_inf_nan=False)
     expression:str|None=Field(default=None,max_length=2048)
     variable:str="x"
     operation:Literal["simplify","differentiate","integrate","substitute"]="differentiate"
@@ -115,6 +116,8 @@ def create_app(root,port=8765):
         return {"ffmpeg":bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),"formats":["png","svg","pdf","csv","json","npz"],"queue_limit":4}
     @app.post("/api/validate")
     def validate(scene:SceneSpec):return scene.model_dump(mode="json")
+    @app.post("/api/timeline/validate")
+    def timeline_validate(timeline:Timeline):return timeline.model_dump(mode="json")
     @app.post("/api/jobs",status_code=202)
     def submit(job:JobRequest):
         try:return jobs.submit(job.model_dump(mode="json",exclude_none=True))

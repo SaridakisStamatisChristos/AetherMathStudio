@@ -12,10 +12,16 @@ class Project(Model):
     title:str=Field(min_length=1,max_length=160)
     scenes:tuple[SceneSpec,...]=Field(min_length=1,max_length=100)
     active_scene:ID
+    timelines:dict[str,dict]=Field(default_factory=dict,max_length=100)
     @model_validator(mode="after")
     def check(self):
         ids=[s.id for s in self.scenes]
         if len(set(ids))!=len(ids) or self.active_scene not in ids:raise ValueError("Invalid project scene IDs")
+        from .workflows import Timeline
+        for key,raw in self.timelines.items():
+            if key not in ids:raise ValueError('Timeline references unknown scene')
+            t=Timeline.model_validate(raw)
+            if t.scene.id!=key:raise ValueError('Timeline scene ID mismatch')
         return self
 
 def read_json(path,limit=10*1024*1024):
@@ -28,7 +34,9 @@ def read_json(path,limit=10*1024*1024):
     with open(path,"rb") as f:raw=f.read(limit+1)
     if len(raw)>limit:raise ValueError("JSON file too large")
     def invalid(x):raise ValueError("Nonfinite JSON constant")
-    return json.loads(raw,object_pairs_hook=pairs,parse_constant=invalid)
+    data=json.loads(raw,object_pairs_hook=pairs,parse_constant=invalid)
+    canonical(data)
+    return data
 def atomic_write(path,data,overwrite=False):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     if path.is_symlink():raise ValueError("Symlink destination rejected")
