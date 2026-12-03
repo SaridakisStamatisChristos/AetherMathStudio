@@ -1,0 +1,12 @@
+{
+  "id": "curvature-circle",
+  "kind": "curvature",
+  "title": "Curvature of a circle",
+  "model": {
+    "expressions": [
+      "2*cos(t)",
+      "2*sin(t)"
+    ]
+  },
+  "description": "Signed curvature approximately 1/2; endpoints have larger error."
+}

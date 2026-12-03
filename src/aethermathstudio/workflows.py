@@ -63,6 +63,7 @@ def estimate_work(s):
     m=s.typed_model()
     if s.kind in ("mandelbrot","julia"):return m.width*m.height*m.iterations
     if s.kind=="ode":return m.steps*len(m.initial)*8
+    if s.kind in ("heat","wave"):return m.resolution*(m.steps+1)
     if hasattr(m,"resolution"):return m.resolution**2
     return getattr(m,"samples",1000)
 
@@ -90,7 +91,7 @@ def changed(s,name,value):
         if key in ("c_real","c_imag") and s.kind=="julia":
             c=list(s.typed_model().c);c[0 if key=="c_real" else 1]=value;raw["model"]["c"]=c
             return validate_scene(raw)
-        if key not in ("point","rectangles","blend"):raise ValueError("Unsupported model track")
+        if key not in ("point","rectangles","blend","frame"):raise ValueError("Unsupported model track")
         raw["model"][key]=int(value) if key=="rectangles" and value==int(value) else value
     else:
         p=next((p for p in raw["parameters"] if p["name"]==name),None)

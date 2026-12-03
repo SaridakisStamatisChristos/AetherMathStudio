@@ -21,7 +21,7 @@ def render_scene(result,view,spec=None,format="png"):
         fig=Figure(figsize=(spec.width/spec.dpi,spec.height/spec.dpi),dpi=spec.dpi,facecolor=bg,layout="constrained")
         FigureCanvasAgg(fig)
         k=result.kind;a=result.arrays
-        is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface") or (k=="ode" and "z" in a) or (k=="matrix" and len(a["vector"])==3)
+        is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface","seam") or (k=="ode" and "z" in a) or (k=="matrix" and len(a["vector"])==3)
         ax=fig.add_subplot(111,projection="3d" if is3 else None,facecolor=bg)
         ax.set_title(result.title,color=fg,fontsize=fs+4*scale,pad=14*scale,parse_math=False)
         ax.tick_params(colors=fg,labelsize=fs)
@@ -48,12 +48,14 @@ def render_scene(result,view,spec=None,format="png"):
                 ax.contour(a["x"],a["y"],z,levels=[result.metrics["level"]],colors=[COLORS[0]],corner_mask=False)
             else:ax.text(.5,.5,"No sampled contour",transform=ax.transAxes,color=fg,ha="center")
             ax.set_aspect("equal",adjustable="box")
-        elif k in ("surface_3d","parametric_surface","geometry_surface"):
+        elif k in ("surface_3d","parametric_surface","geometry_surface","seam"):
             ax.plot_surface(a["x"],a["y"],a["z"],cmap="viridis",linewidth=0,antialiased=True,rcount=160,ccount=160)
         else:
             from .science_render import RENDERERS
             from .advanced_render import RENDERERS as advanced_renderers
-            (RENDERERS|advanced_renderers)[k](fig,ax,result,fg)
+            from .topology_render import RENDERERS as topology_renderers
+            from .pde_render import RENDERERS as pde_renderers
+            (RENDERERS|advanced_renderers|topology_renderers|pde_renderers)[k](fig,ax,result,fg)
         if view.equal or k=="geometry_surface":
             if is3:
                 if all(q in a for q in "xyz"):

@@ -1,0 +1,9 @@
+{
+  "id": "mobius-seam",
+  "kind": "seam",
+  "title": "Möbius seam residual",
+  "model": {
+    "surface": "mobius"
+  },
+  "description": "Reversed seam correspondence measured numerically."
+}
