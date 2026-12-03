@@ -1,0 +1,26 @@
+{
+  "id": "circle-transform",
+  "kind": "geometry",
+  "title": "Transformed circle",
+  "model": {
+    "primitive": "circle",
+    "vertices": [
+      [
+        0,
+        0
+      ]
+    ],
+    "radius": 1,
+    "transform": [
+      [
+        2,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ]
+  },
+  "description": "A unit circle transforms into an ellipse. Area scales by the absolute determinant."
+}

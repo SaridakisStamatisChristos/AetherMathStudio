@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "mandelbrot",
+  "kind": "mandelbrot",
+  "title": "Mandelbrot escape times",
+  "model": {
+    "width": 512,
+    "height": 512,
+    "iterations": 200
+  },
+  "description": "Zoom by editing domains. Dark unescaped pixels are not proof of membership.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

@@ -1,0 +1,154 @@
+name: v1 release verification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aethermath-release-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  MPLBACKEND: Agg
+jobs:
+  matrix:
+    name: Core and wheel / ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+        python: ['3.11', '3.12']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -c requirements.lock -e ".[test]"
+      - run: python -m pytest -q --junitxml=evidence/pytest.xml
+      - run: python -m build --wheel
+      - run: python scripts/wheel_smoke.py
+      - if: runner.os == 'Linux' && matrix.python == '3.11'
+        run: bash install.sh && bash aethermath.sh doctor
+      - if: runner.os == 'Windows' && matrix.python == '3.11'
+        run: powershell -ExecutionPolicy Bypass -File .\install.ps1
+      - if: runner.os == 'Linux' && matrix.python == '3.11'
+        run: git archive --format=zip -o evidence/source.zip HEAD
+      - run: python -m pip freeze
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-${{ matrix.os }}-${{ matrix.python }}
+          path: |
+            evidence/
+            dist/
+          if-no-files-found: error
+  browser:
+    name: Real browser / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements.lock -e ".[test]"
+      - if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+      - run: python scripts/browser_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}
+          path: evidence/
+          if-no-files-found: error
+  publishing:
+    name: Scientific publishing and real FFmpeg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m pip install -c requirements.lock -e ".[test]"
+      - run: python scripts/publishing_check.py
+      - run: python benchmarks/run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scientific-publishing
+          path: evidence/
+          if-no-files-found: error
+  research:
+    name: Optional scientific and compiled backends
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c requirements.lock -e ".[test,research,native]"
+      - run: python scripts/optional_research_check.py
+      - run: python -m pytest -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: research-backends
+          path: evidence/
+          if-no-files-found: error
+  interop:
+    name: Pinned Aether consumer contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -c requirements.lock -e ".[test]"
+      - uses: actions/checkout@v4
+        with:
+          repository: SaridakisStamatisChristos/AetherLife
+          ref: 32c98769e4227195e601fe21590fe08330614e05
+          path: .consumers/AetherLife
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SaridakisStamatisChristos/AetherRendering
+          ref: 1547bf5f689140ea0c1ea642a9991d5afcb3e551
+          path: .consumers/AetherRendering
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SaridakisStamatisChristos/AetherMotionStudio
+          ref: 11125c86ca47279a6baa4b7a09fdda97dd3aab6a
+          path: .consumers/AetherMotionStudio
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SaridakisStamatisChristos/AetherCartoonStudio
+          ref: 4b6603a226f3c9b22af156b3bd9c5dcebcc31dbc
+          path: .consumers/AetherCartoonStudio
+          persist-credentials: false
+      - run: python scripts/interop_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: consumer-contracts
+          path: evidence/
+          if-no-files-found: error

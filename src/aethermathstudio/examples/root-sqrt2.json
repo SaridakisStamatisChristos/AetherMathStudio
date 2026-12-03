@@ -1,0 +1,11 @@
+{
+  "id": "root-sqrt2",
+  "kind": "root",
+  "title": "Bracketed root — square root of two",
+  "model": {
+    "expressions": [
+      "x^2-2"
+    ]
+  },
+  "description": "Bisection with an explicit residual check."
+}

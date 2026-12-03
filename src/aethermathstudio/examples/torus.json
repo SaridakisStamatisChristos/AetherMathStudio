@@ -1,0 +1,14 @@
+{
+  "id": "torus",
+  "kind": "geometry_surface",
+  "title": "Embedded torus",
+  "model": {
+    "surface": "torus",
+    "major": 2,
+    "minor": 0.7
+  },
+  "description": "Both coordinate directions periodic. Require R > r > 0.",
+  "view": {
+    "equal": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "sphere",
+  "kind": "geometry_surface",
+  "title": "Sphere",
+  "model": {
+    "surface": "sphere",
+    "major": 2
+  },
+  "description": "Azimuth u and polar v; polar endpoints collapse to poles. Adjust radius and camera.",
+  "view": {
+    "equal": true
+  }
+}

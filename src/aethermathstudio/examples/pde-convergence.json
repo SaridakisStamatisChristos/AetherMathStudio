@@ -1,0 +1,12 @@
+{
+  "id": "pde-convergence",
+  "title": "PDE convergence laboratory",
+  "kind": "pde_convergence",
+  "model": {
+    "equation": "heat",
+    "base_intervals": 8,
+    "levels": 4,
+    "duration": 0.1
+  },
+  "description": "Compare manufactured sine-mode solutions with measured grid-refinement errors."
+}

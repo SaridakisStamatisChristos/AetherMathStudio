@@ -1,0 +1,46 @@
+{
+  "id": "graph-paths",
+  "kind": "graph",
+  "title": "Shortest paths and minimum spanning forest",
+  "model": {
+    "vertices": 6,
+    "edges": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        2,
+        5
+      ],
+      [
+        1,
+        2,
+        1
+      ],
+      [
+        1,
+        3,
+        4
+      ],
+      [
+        2,
+        3,
+        1
+      ],
+      [
+        3,
+        4,
+        3
+      ],
+      [
+        2,
+        4,
+        9
+      ]
+    ]
+  },
+  "description": "Vertex 5 is disconnected. Orange edges form the minimum spanning forest; Dijkstra reports distances."
+}

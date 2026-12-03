@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "pendulum",
+  "kind": "ode",
+  "title": "Damped pendulum",
+  "model": {
+    "expressions": [
+      "y",
+      "-sin(x)-.2*y"
+    ],
+    "initial": [
+      [
+        2,
+        0
+      ],
+      [
+        1,
+        0
+      ]
+    ],
+    "t_domain": [
+      0,
+      20
+    ],
+    "steps": 1000
+  },
+  "description": "Inspect spiraling trajectories in phase space.",
+  "parameters": [],
+  "view": {},
+  "seed": 42
+}

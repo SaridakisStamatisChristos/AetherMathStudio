@@ -1,0 +1,14 @@
+{
+  "id": "heat-sine",
+  "kind": "heat",
+  "title": "Heat equation — decaying eigenmode",
+  "model": {
+    "expressions": [
+      "sin(pi*x)"
+    ],
+    "duration": 0.1,
+    "steps": 1600,
+    "resolution": 81
+  },
+  "description": "Zero Dirichlet; stability r ≤ 1/2."
+}

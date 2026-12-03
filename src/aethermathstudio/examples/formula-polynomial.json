@@ -1,0 +1,15 @@
+{
+  "id": "formula-polynomial",
+  "kind": "formula",
+  "title": "Expand and collect a quadratic",
+  "model": {
+    "expressions": [
+      "(x+2)^2",
+      "(x+2)*(x+2)",
+      "x^2+2*x+2*x+4",
+      "x^2+4*x+4"
+    ],
+    "step": 2
+  },
+  "description": "All stages are checked using exact rational polynomial coefficients. Animate model.step with step interpolation."
+}

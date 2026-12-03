@@ -1,0 +1,12 @@
+{
+  "id": "quadrature-convergence",
+  "kind": "quadrature",
+  "title": "Quadrature convergence",
+  "model": {
+    "expressions": [
+      "exp(x)"
+    ],
+    "exact": 1.718281828459045
+  },
+  "description": "Compare composite trapezoid and Simpson refinement against an analytic reference."
+}
