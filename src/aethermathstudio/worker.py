@@ -9,6 +9,8 @@ from .symbolic import symbolic
 def run(root,raw):
     cancel=lambda:(root/"cancel").exists()
     kind=raw["kind"];artifacts={};summary={}
+    def progress(done,total):
+        tmp=root/"progress.tmp";tmp.write_bytes(canonical({"completed":done,"total":total}));tmp.replace(root/"progress.json")
     def write(name,data):
         if cancel():raise InterruptedError("Cancelled")
         p=root/name;p.write_bytes(data);artifacts[name]=artifact_info(p)
@@ -20,7 +22,7 @@ def run(root,raw):
         summary={"metrics":r.metrics,"diagnostics":r.diagnostics,"manifest":r.manifest,
           "data":{k:finite_data(v.ravel()[:30]) for k,v in r.arrays.items()}}
     elif kind=="sweep":
-        spec=Sweep.model_validate(raw["sweep"]);report=sweep(spec,cancel)
+        spec=Sweep.model_validate(raw["sweep"]);report=sweep(spec,cancel,progress)
         write("sweep.json",canonical(report))
         import csv,io
         b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics])
@@ -30,7 +32,7 @@ def run(root,raw):
         t=Timeline.model_validate(raw["timeline"])
         video=raw.get("video",True)
         path=root/("animation.mp4" if video else "frames")
-        summary=animate(t,path,video,cancel)
+        summary=animate(t,path,video,cancel,progress)
         if video:
             for p in (path,path.with_suffix(".mp4.json")):artifacts[p.name]=artifact_info(p)
         else:

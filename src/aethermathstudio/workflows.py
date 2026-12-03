@@ -85,7 +85,7 @@ def changed(s,name,value):
         p["value"]=value
     return validate_scene(raw)
 
-def sweep(spec,cancel=lambda:False):
+def sweep(spec,cancel=lambda:False,progress=lambda done,total:None):
     rows=[]
     for i,v in enumerate(spec.values):
         if cancel():raise InterruptedError("Cancelled")
@@ -106,7 +106,7 @@ def sweep(spec,cancel=lambda:False):
         except Exception as e:
             if not spec.continue_on_error:raise
             row={"index":i,"value":v,"status":"failed","error":str(e),"metrics":{}}
-        row["elapsed_seconds"]=time.perf_counter()-start;rows.append(row)
+        row["elapsed_seconds"]=time.perf_counter()-start;rows.append(row);progress(i+1,len(spec.values))
     return {"spec":spec.model_dump(mode="json"),"seed_strategy":"fixed per run","rows":rows}
 
 def publish_sweep(spec,path):
@@ -173,7 +173,7 @@ def probe_video(path):
     out=subprocess.run([probe,"-v","error","-count_frames","-select_streams","v:0","-show_streams","-of","json",str(path)],capture_output=True,check=True,timeout=60)
     return json.loads(out.stdout)["streams"][0]
 
-def animate(timeline,path,video=True,cancel=lambda:False):
+def animate(timeline,path,video=True,cancel=lambda:False,progress=lambda done,total:None):
     path=Path(path)
     if path.exists():raise FileExistsError(path)
     if video and (not shutil.which("ffmpeg") or not shutil.which("ffprobe")):raise RuntimeError("FFmpeg/ffprobe missing; use frames instead")
@@ -189,6 +189,7 @@ def animate(timeline,path,video=True,cancel=lambda:False):
             total+=p.stat().st_size
             if total>2*1024**3:raise ValueError("Frame disk budget exceeded")
             records.append({**artifact_info(p),"scene_sha256":r.manifest["scene_sha256"],"data_sha256":r.manifest["data_sha256"]})
+            progress(i+1,n)
         manifest={"timeline":timeline.model_dump(mode="json"),"frames":records,"fps":timeline.fps,"color_space":"sRGB figure input","frame_convention":"i/fps, endpoint excluded"}
         if video:
             if path.with_suffix(path.suffix+".json").exists():raise FileExistsError("Video manifest exists")
@@ -208,8 +209,10 @@ def animate(timeline,path,video=True,cancel=lambda:False):
             if int(probe["nb_read_frames"])!=n or probe["codec_name"]!="h264" or probe["pix_fmt"]!="yuv420p" or abs(float(probe["duration"])-timeline.duration)>1/timeline.fps:
                 raise RuntimeError("Encoded video failed verification")
             manifest["video"]={**artifact_info(p),"probe":probe}
-            atomic_write(path,p.read_bytes())
-            atomic_write(path.with_suffix(path.suffix+".json"),canonical(manifest))
+            os.link(p,path)
+            try:atomic_write(path.with_suffix(path.suffix+".json"),canonical(manifest))
+            except BaseException:
+                path.unlink();raise
         else:
             (frames/"manifest.json").write_bytes(canonical(manifest));frames.rename(path)
     return manifest

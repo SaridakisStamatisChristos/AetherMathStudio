@@ -4,7 +4,9 @@ from pathlib import Path
 from importlib.resources import files
 import json,secrets
 from typing import Literal
-from fastapi import FastAPI,Request,HTTPException
+from fastapi import FastAPI,HTTPException
+from starlette.datastructures import Headers
+from starlette.background import BackgroundTask
 from fastapi.responses import FileResponse,JSONResponse,Response
 from pydantic import Field,model_validator
 from .schema import Model,SceneSpec,RenderSpec
@@ -36,6 +38,53 @@ class JobRequest(Model):
             compile_expression(self.expression,(self.variable,))
         return self
 
+class LocalBoundary:
+    """Pure ASGI boundary: validate and replay the actual request body exactly once."""
+    def __init__(self,app,hosts,origins,token):
+        self.app=app;self.hosts=hosts;self.origins=origins;self.token=token
+    async def __call__(self,scope,receive,send):
+        if scope["type"]!="http":return await self.app(scope,receive,send)
+        headers=Headers(scope=scope)
+        async def secured(message):
+            if message["type"]=="http.response.start":
+                message["headers"]=list(message.get("headers",[]))+[
+                  (b"content-security-policy",b"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"),
+                  (b"x-content-type-options",b"nosniff"),(b"cache-control",b"no-store")]
+            await send(message)
+        async def reject(status,message):
+            await JSONResponse({"error":message},status)(scope,receive,secured)
+        if headers.get("host") not in self.hosts:return await reject(403,"Invalid Host")
+        if headers.get("origin") and headers["origin"] not in self.origins:return await reject(403,"Invalid Origin")
+        replay=receive
+        if scope["method"] not in ("GET","HEAD"):
+            if not secrets.compare_digest(headers.get("x-aether-token",""),self.token):return await reject(403,"Invalid session token")
+            if headers.get("content-type","").split(";")[0]!="application/json":return await reject(415,"Expected JSON")
+            data=bytearray()
+            while True:
+                message=await receive()
+                if message["type"]=="http.disconnect":return
+                data.extend(message.get("body",b""))
+                if len(data)>1048576:return await reject(413,"Request body limit")
+                if not message.get("more_body",False):break
+            def pairs(items):
+                out={}
+                for k,v in items:
+                    if k in out:raise ValueError("Duplicate JSON key")
+                    out[k]=v
+                return out
+            def invalid(x):raise ValueError("Nonfinite JSON constant")
+            try:
+                from .core import canonical
+                canonical(json.loads(data,object_pairs_hook=pairs,parse_constant=invalid))
+            except (ValueError,TypeError,RecursionError):return await reject(400,"Invalid strict JSON")
+            consumed=False
+            async def replay():
+                nonlocal consumed
+                if not consumed:
+                    consumed=True;return {"type":"http.request","body":bytes(data),"more_body":False}
+                return await receive()
+        return await self.app(scope,replay,secured)
+
 def create_app(root,port=8765):
     root=Path(root);store=ProjectStore(root/"projects")
     # Unique directory per server session: stale jobs never masquerade as current jobs.
@@ -47,24 +96,7 @@ def create_app(root,port=8765):
         yield
         jobs.close()
     app=FastAPI(title="AetherMathStudio",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
-    @app.middleware("http")
-    async def boundary(request:Request,call_next):
-        if request.headers.get("host") not in hosts:return JSONResponse({"error":"Invalid Host"},403)
-        if request.headers.get("origin") and request.headers["origin"] not in origins:return JSONResponse({"error":"Invalid Origin"},403)
-        if request.method not in ("GET","HEAD"):
-            if request.headers.get("x-aether-token")!=token:return JSONResponse({"error":"Invalid session token"},403)
-            if request.headers.get("content-type","").split(";")[0]!="application/json":return JSONResponse({"error":"Expected JSON"},415)
-            data=bytearray()
-            async for chunk in request.stream():
-                data.extend(chunk)
-                if len(data)>1048576:return JSONResponse({"error":"Request body limit"},413)
-            async def receive():return {"type":"http.request","body":bytes(data),"more_body":False}
-            request=Request(request.scope,receive)
-        response=await call_next(request)
-        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
-        response.headers["X-Content-Type-Options"]="nosniff"
-        response.headers["Cache-Control"]="no-store"
-        return response
+    app.add_middleware(LocalBoundary,hosts=hosts,origins=origins,token=token)
     @app.get("/")
     def index():return Response(files("aethermathstudio").joinpath("web/index.html").read_bytes(),media_type="text/html")
     @app.get("/app.js")
@@ -97,9 +129,9 @@ def create_app(root,port=8765):
         except KeyError:raise HTTPException(404,"Unknown job")
     @app.get("/api/jobs/{id}/artifacts/{name}")
     def artifact(id:str,name:str):
-        try:p=jobs.artifact(id,name)
+        try:p=jobs.acquire_artifact(id,name)
         except KeyError:raise HTTPException(404,"Unknown artifact")
-        return FileResponse(p)
+        return FileResponse(p,background=BackgroundTask(jobs.release_artifact,id))
     @app.get("/api/projects")
     def projects():return store.list()
     @app.get("/api/projects/{id}")

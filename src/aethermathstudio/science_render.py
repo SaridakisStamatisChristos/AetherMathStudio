@@ -49,9 +49,10 @@ def ode(fig,ax,r,fg):
 def fractal(fig,ax,r,fg):
     a=r.arrays;data=np.ma.masked_where(~a["escaped"],a["counts"])
     import matplotlib
-    cmap=matplotlib.colormaps["magma"].with_extremes(bad="#070b15")
-    im=ax.imshow(data,origin="lower",extent=r.metrics["extent"],cmap=cmap,interpolation="nearest")
-    cb=fig.colorbar(im,ax=ax,label="Escape update");cb.ax.tick_params(colors=fg);cb.ax.yaxis.label.set_color(fg)
+    from matplotlib.colors import PowerNorm,ListedColormap
+    cmap=ListedColormap(matplotlib.colormaps["magma"](np.linspace(.17,.98,256))).with_extremes(bad="#070b15")
+    im=ax.imshow(data,origin="lower",extent=r.metrics["extent"],cmap=cmap,norm=PowerNorm(.35,vmin=1,vmax=max(2,int(a["counts"].max()))),interpolation="nearest")
+    cb=fig.colorbar(im,ax=ax,label="Escape update (power scale)");cb.ax.tick_params(colors=fg);cb.ax.yaxis.label.set_color(fg)
 def complex_field(fig,ax,r,fg):
     a=r.arrays;phase=a["phase"];mag=a["magnitude"];valid=np.isfinite(mag)
     hue=np.where(valid,(phase/(2*np.pi))%1,0)

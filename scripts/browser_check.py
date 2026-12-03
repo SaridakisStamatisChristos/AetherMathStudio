@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as root,open(evidence/"server.log","w",encodi
             with page.expect_download() as download:page.get_by_role("link",name="figure.png",exact=True).click()
             download.value.save_as(evidence/"browser-export.png")
             for title,name in [("Gaussian surface","02-surface"),("Lorenz attractor","03-dynamics"),("Mandelbrot escape times","04-fractal"),("Möbius strip","05-topology"),("Normal distribution","06-probability")]:
-                page.locator(".gallery-item").get_by_text(title,exact=True).click()
+                page.get_by_role("button",name=title,exact=True).click()
                 old=page.locator("#plot").get_attribute("src")
                 page.locator("#apply").click();ready(old)
                 page.get_by_role("button",name="Diagnostics",exact=True).click()

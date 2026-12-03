@@ -25,7 +25,16 @@ def main(argv=None):
     try:
         if a.cmd=="doctor":
             import importlib.metadata as md
-            print(json.dumps({"version":__version__,"python":sys.version,"renderer":"Matplotlib/Agg CPU",
+            from tempfile import TemporaryDirectory
+            root=Path.home()/".aethermathstudio"
+            writable={}
+            for name in ("projects","outputs"):
+                try:
+                    p=root/name;p.mkdir(parents=True,exist_ok=True)
+                    with TemporaryDirectory(dir=p):pass
+                    writable[name]={"path":str(p),"writable":True}
+                except OSError as e:writable[name]={"path":str(p),"writable":False,"error":str(e)}
+            print(json.dumps({"roots":writable,"version":__version__,"python":sys.version,"renderer":"Matplotlib/Agg CPU",
                "dependencies":{k:md.version(k) for k in ("numpy","scipy","sympy","matplotlib","fastapi","pydantic","uvicorn")},
                "ffmpeg":shutil.which("ffmpeg"),"ffprobe":shutil.which("ffprobe")},indent=2));return 0
         if a.cmd=="serve":

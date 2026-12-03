@@ -15,25 +15,30 @@ def render_scene(result,view,spec=None,format="png"):
     spec=spec or RenderSpec()
     if format not in ("png","svg","pdf"): raise ValueError("Unsupported figure format")
     with LOCK:
-        bg,fg,grid,fs=THEMES[view.theme]
+        bg,fg,grid,base_fs=THEMES[view.theme]
+        scale=max(.7,min(spec.width/1000,spec.height/620))*100/spec.dpi
+        fs=base_fs*scale
         fig=Figure(figsize=(spec.width/spec.dpi,spec.height/spec.dpi),dpi=spec.dpi,facecolor=bg,layout="constrained")
         FigureCanvasAgg(fig)
         k=result.kind;a=result.arrays
         is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface") or (k=="ode" and "z" in a) or (k=="matrix" and len(a["vector"])==3)
         ax=fig.add_subplot(111,projection="3d" if is3 else None,facecolor=bg)
-        ax.set_title(result.title,color=fg,fontsize=fs+4,pad=14)
+        ax.set_title(result.title,color=fg,fontsize=fs+4*scale,pad=14*scale,parse_math=False)
         ax.tick_params(colors=fg,labelsize=fs)
         for spine in ax.spines.values():spine.set_color(grid)
         ax.xaxis.label.set_color(fg);ax.yaxis.label.set_color(fg)
-        ax.set_xlabel("x");ax.set_ylabel("y")
+        ax.set_xlabel("x",fontsize=fs);ax.set_ylabel("y",fontsize=fs)
         if is3:
-            ax.set_zlabel("z",color=fg);ax.view_init(view.elevation,view.azimuth)
+            ax.set_zlabel("z",color=fg,fontsize=fs);ax.view_init(view.elevation,view.azimuth)
             for axis in (ax.xaxis,ax.yaxis,ax.zaxis):axis.set_pane_color((0.5,0.5,0.5,0.08))
         if view.grid:ax.grid(True,color=grid,alpha=.55)
         else:ax.grid(False)
         if k=="function_2d":
             for j,key in enumerate(q for q in a if q.startswith("y")):
-                ax.plot(a["x"],a[key],color=COLORS[j],lw=1.8,label=f"f{j+1}(x)")
+                expr=result.manifest.get("expressions",[])
+                label=expr[j] if j<len(expr) else f"f{j+1}(x)"
+                label=label[:60]+("…" if len(label)>60 else "")
+                ax.plot(a["x"],a[key],color=COLORS[j],lw=1.8,label=label)
         elif k in ("parametric_2d","parametric_3d","polar"):
             ax.plot(*(a[q] for q in "xyz" if q in a),color=COLORS[0],lw=1.8)
             if not is3:ax.set_aspect("equal",adjustable="box")
@@ -59,6 +64,14 @@ def render_scene(result,view,spec=None,format="png"):
             handles,labels=ax.get_legend_handles_labels()
             if handles:ax.legend(handles,labels,facecolor=bg,labelcolor=fg,edgecolor=grid,fontsize=fs)
         if not view.axes:ax.set_axis_off()
+        for axis in fig.axes:
+            axis.tick_params(colors=fg,labelsize=fs)
+            axis.xaxis.label.set_fontsize(fs);axis.yaxis.label.set_fontsize(fs)
+            for line in axis.lines:line.set_linewidth(line.get_linewidth()*scale)
+            for text in axis.texts:text.set_parse_math(False)
+            legend=axis.get_legend()
+            if legend:
+                for text in legend.get_texts():text.set_parse_math(False)
         buf=io.BytesIO()
         fig.savefig(buf,format=format,dpi=spec.dpi,transparent=spec.transparent,facecolor=bg)
         fig.clear()

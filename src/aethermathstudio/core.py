@@ -97,10 +97,18 @@ def compute_scene(spec,*,cancel=lambda:False):
     if cancel(): raise InterruptedError("Cancelled")
     invalid=sum(int((~np.isfinite(a)).sum()) for a in r.arrays.values())
     if invalid:r.diagnostics.append(f"{invalid} nonfinite array entries; exported as masks/nulls.")
+    def clean_metrics(value):
+        if isinstance(value,dict):return {k:clean_metrics(v) for k,v in value.items()}
+        if isinstance(value,(list,tuple)):return [clean_metrics(v) for v in value]
+        if isinstance(value,(float,np.floating)) and not np.isfinite(value):
+            if "Nonfinite metric encoded as undefined." not in r.diagnostics:r.diagnostics.append("Nonfinite metric encoded as undefined.")
+            return None
+        return value
+    r.metrics=clean_metrics(r.metrics)
     import scipy,sympy
     r.manifest={"manifest_version":1,"scene_sha256":digest(spec.model_dump(mode="json")),
        "data_sha256":semantic_digest(r.arrays),"engine_version":__version__,"kind":spec.kind,
-       "method":r.method,"seed":spec.seed,"rng":"PCG64" if spec.kind=="probability" else None,"environment":{"python":platform.python_version(),"numpy":np.__version__,"scipy":scipy.__version__,"sympy":sympy.__version__,"platform":platform.platform()},
+       "method":r.method,"expressions":list(getattr(spec.typed_model(),"expressions",())),"seed":spec.seed,"rng":"PCG64" if spec.kind=="probability" else None,"environment":{"python":platform.python_version(),"numpy":np.__version__,"scipy":scipy.__version__,"sympy":sympy.__version__,"platform":platform.platform()},
        "elapsed_seconds":time.perf_counter()-start,
        "arrays":{k:{"shape":list(a.shape),"dtype":str(a.dtype)} for k,a in r.arrays.items()}}
     return r
