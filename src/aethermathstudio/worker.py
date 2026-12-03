@@ -1,0 +1,51 @@
+"""Isolated worker for loopback jobs; accepts only validated JSON and owned job directory."""
+import json,sys
+from pathlib import Path
+from .schema import validate_scene,RenderSpec
+from .core import compute_scene,canonical
+from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info
+from .symbolic import symbolic
+
+def run(root,raw):
+    cancel=lambda:(root/"cancel").exists()
+    kind=raw["kind"];artifacts={};summary={}
+    def write(name,data):
+        if cancel():raise InterruptedError("Cancelled")
+        p=root/name;p.write_bytes(data);artifacts[name]=artifact_info(p)
+    if kind in ("preview","export","compute"):
+        s=validate_scene(raw["scene"]);render=RenderSpec.model_validate(raw.get("render",{}))
+        r=compute_scene(s,cancel=cancel)
+        fmt=raw.get("format","png") if kind=="export" else ("json" if kind=="compute" else "png")
+        write("figure."+fmt,export_bytes(s,r,fmt,render))
+        summary={"metrics":r.metrics,"diagnostics":r.diagnostics,"manifest":r.manifest,
+          "data":{k:finite_data(v.ravel()[:30]) for k,v in r.arrays.items()}}
+    elif kind=="sweep":
+        spec=Sweep.model_validate(raw["sweep"]);report=sweep(spec,cancel)
+        write("sweep.json",canonical(report))
+        import csv,io
+        b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics])
+        for row in report["rows"]:w.writerow([row["index"],row["value"],row["status"],*(json.dumps(row["metrics"].get(k)) for k in spec.metrics)])
+        write("sweep.csv",b.getvalue().encode());summary=report
+    elif kind=="animation":
+        t=Timeline.model_validate(raw["timeline"])
+        video=raw.get("video",True)
+        path=root/("animation.mp4" if video else "frames")
+        summary=animate(t,path,video,cancel)
+        if video:
+            for p in (path,path.with_suffix(".mp4.json")):artifacts[p.name]=artifact_info(p)
+        else:
+            import zipfile
+            with zipfile.ZipFile(root/"frames.zip","w",zipfile.ZIP_DEFLATED) as z:
+                for p in sorted(path.iterdir()):z.write(p,p.name)
+            artifacts["frames.zip"]=artifact_info(root/"frames.zip")
+    elif kind=="symbolic":
+        summary=symbolic(raw["expression"],raw.get("variable","x"),raw.get("operation","differentiate"))
+    else:raise ValueError("Unknown job type")
+    if cancel():raise InterruptedError("Cancelled")
+    (root/"result.json").write_bytes(canonical({"summary":summary,"artifacts":artifacts}))
+if __name__=="__main__":
+    root=Path(sys.argv[1])
+    try:run(root,json.loads((root/"input.json").read_text(encoding="utf-8")))
+    except InterruptedError:sys.exit(3)
+    except Exception as e:
+        (root/"error.txt").write_text(str(e)[:4000],encoding="utf-8");sys.exit(2)
