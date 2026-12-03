@@ -88,6 +88,9 @@ def render_scene(result,view,spec=None,format="png"):
             fig.suptitle(result.title,color=fg,fontsize=16*scale,parse_math=False)
             for i,(child,child_view) in enumerate(result.children):
                 draw_panel(fig,child,child_view,(rows,cols,i+1),scale/max(rows,cols)**.5)
+        elif result.kind=="extension":
+            child,child_view=result.children[0];draw_panel(fig,child,child_view,(111,),scale)
+            fig.suptitle(result.title,color=fg,fontsize=14*scale,parse_math=False)
         else:draw_panel(fig,result,view,(111,),scale)
         buf=io.BytesIO()
         fig.savefig(buf,format=format,dpi=spec.dpi,transparent=spec.transparent,facecolor=bg)

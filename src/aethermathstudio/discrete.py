@@ -50,6 +50,7 @@ class Cellular(Model):
     steps:int=Field(default=30,ge=0,le=1000)
     frame:float=Field(default=1,ge=0,le=1)
     boundary:Literal["torus","dead"]="torus"
+    backend:Literal["cpu","native","gpu","auto"]="cpu"
     pattern:Literal["random","blinker","glider","custom"]="glider"
     density:float=Field(default=.25,ge=0,le=1)
     birth:tuple[StrictInt,...]=(3,)
@@ -150,12 +151,10 @@ def cellular(s,cancel):
         for dy,dx in ((0,1),(1,2),(2,0),(2,1),(2,2)):a[1+dy,1+dx]=1
     else:
         for y,x in m.cells:a[y,x]=1
-    history=np.empty((m.steps+1,*a.shape),np.uint8);history[0]=a
-    for i in range(m.steps):
-        if cancel():raise InterruptedError("Cancelled")
-        history[i+1]=life_step(history[i],m.birth,m.survival,m.boundary)
+    from .acceleration import history as evolve
+    history,backend,errors=evolve(a,m.steps,m.birth,m.survival,m.boundary,m.backend,cancel)
     j=min(m.steps,int(m.steps*m.frame+.5))
-    return SceneResult(s.kind,s.title,{"history":history,"field":history[j],"population":history.sum(axis=(1,2))},"synchronous binary Moore-neighborhood CA",["Toroidal or fixed dead boundary; selected frame is an exact tick."],{"tick":j,"birth":list(m.birth),"survival":list(m.survival),"boundary":m.boundary,"alive":int(history[j].sum())})
+    return SceneResult(s.kind,s.title,{"history":history,"field":history[j],"population":history.sum(axis=(1,2))},"synchronous binary Moore-neighborhood CA",["Toroidal or fixed dead boundary; selected frame is an exact tick.",*errors],{"backend":backend,"requested_backend":m.backend,"tick":j,"birth":list(m.birth),"survival":list(m.survival),"boundary":m.boundary,"alive":int(history[j].sum())})
 
 def aetherlife_checkpoint(scene,result,tick=None):
     """Optional trusted installed AetherLife adapter, never imported from HTTP inputs."""

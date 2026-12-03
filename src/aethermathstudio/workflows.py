@@ -66,6 +66,7 @@ def estimate_work(s):
     if s.kind in ("heat","wave"):return m.resolution*(m.steps+1)
     if s.kind=="cellular":return m.width*m.height*(m.steps+1)*8
     if s.kind=="panels":return sum(estimate_work(validate_scene(p)) for p in m.panels)
+    if s.kind=="extension":return estimate_work(validate_scene(m.base_scene))
     if hasattr(m,"resolution"):return m.resolution**2
     return getattr(m,"samples",1000)
 

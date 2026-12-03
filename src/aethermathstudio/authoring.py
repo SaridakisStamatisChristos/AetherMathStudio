@@ -53,7 +53,7 @@ def polynomial(ir):
         return clean(p)
     def walk(n):
         op=n[0]
-        if op=="number":return clean({0:Fraction(str(n[1]))})
+        if op=="number":return clean({0:Fraction(n[2])})
         if op=="name" and n[1]=="x":return {1:Fraction(1)}
         if op in ("pos","neg"):return {k:v*(-1 if op=="neg" else 1) for k,v in walk(n[1]).items()}
         if op not in ("+","-","*","/","**"):raise ValueError("Formula equivalence supports rational polynomials only")
