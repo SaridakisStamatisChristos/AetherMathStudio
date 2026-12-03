@@ -1,0 +1,62 @@
+"""Single Figure/Agg renderer; receives computed arrays, never expressions."""
+import io,threading
+import numpy as np
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from .schema import RenderSpec
+LOCK=threading.RLock()
+THEMES={"midnight":("#101827","#e2e8f0","#263448",10),
+        "paper":("#ffffff","#202938","#d4dbe2",10),
+        "chalkboard":("#142b23","#e8f1de","#385549",11),
+        "cinematic":("#11131f","#f4f4f7","#38394d",14)}
+COLORS=["#20b8c5","#a78bfa","#f59e42","#61b77e","#e879a5","#4f83e0","#b6a849","#e45454"]
+EXTRA_RENDERERS={}
+def render_scene(result,view,spec=None,format="png"):
+    spec=spec or RenderSpec()
+    if format not in ("png","svg","pdf"): raise ValueError("Unsupported figure format")
+    with LOCK:
+        bg,fg,grid,fs=THEMES[view.theme]
+        fig=Figure(figsize=(spec.width/spec.dpi,spec.height/spec.dpi),dpi=spec.dpi,facecolor=bg,layout="constrained")
+        FigureCanvasAgg(fig)
+        k=result.kind;a=result.arrays
+        is3=k in ("surface_3d","parametric_surface","parametric_3d","geometry_surface") or (k=="ode" and "z" in a)
+        ax=fig.add_subplot(111,projection="3d" if is3 else None,facecolor=bg)
+        ax.set_title(result.title,color=fg,fontsize=fs+4,pad=14)
+        ax.tick_params(colors=fg,labelsize=fs)
+        for spine in ax.spines.values():spine.set_color(grid)
+        ax.xaxis.label.set_color(fg);ax.yaxis.label.set_color(fg)
+        ax.set_xlabel("x");ax.set_ylabel("y")
+        if is3:
+            ax.set_zlabel("z",color=fg);ax.view_init(view.elevation,view.azimuth)
+            for axis in (ax.xaxis,ax.yaxis,ax.zaxis):axis.set_pane_color((0.5,0.5,0.5,0.08))
+        ax.grid(view.grid,color=grid,alpha=.55)
+        if k=="function_2d":
+            for j,key in enumerate(q for q in a if q.startswith("y")):
+                ax.plot(a["x"],a[key],color=COLORS[j],lw=1.8,label=f"f{j+1}(x)")
+        elif k in ("parametric_2d","parametric_3d","polar"):
+            ax.plot(*(a[q] for q in "xyz" if q in a),color=COLORS[0],lw=1.8)
+            if not is3:ax.set_aspect("equal",adjustable="box")
+        elif k=="implicit_2d":
+            z=np.ma.masked_invalid(a["z"])
+            if z.count() and z.min()<=result.metrics["level"]<=z.max():
+                ax.contour(a["x"],a["y"],z,levels=[result.metrics["level"]],colors=[COLORS[0]],corner_mask=False)
+            else:ax.text(.5,.5,"No sampled contour",transform=ax.transAxes,color=fg,ha="center")
+            ax.set_aspect("equal",adjustable="box")
+        elif k in ("surface_3d","parametric_surface","geometry_surface"):
+            ax.plot_surface(a["x"],a["y"],a["z"],cmap="viridis",linewidth=0,antialiased=True,rcount=160,ccount=160)
+        elif k in EXTRA_RENDERERS:
+            EXTRA_RENDERERS[k](fig,ax,result,fg)
+        else:raise ValueError("No renderer for scene kind")
+        if view.equal:
+            if is3:
+                spans=[float(np.ptp(a[q][np.isfinite(a[q])])) if np.isfinite(a[q]).any() else 1 for q in "xyz"]
+                ax.set_box_aspect([max(s,1e-12) for s in spans])
+            else:ax.set_aspect("equal",adjustable="box")
+        if view.legend:
+            handles,labels=ax.get_legend_handles_labels()
+            if handles:ax.legend(handles,labels,facecolor=bg,labelcolor=fg,edgecolor=grid,fontsize=fs)
+        if not view.axes:ax.set_axis_off()
+        buf=io.BytesIO()
+        fig.savefig(buf,format=format,dpi=spec.dpi,transparent=spec.transparent,facecolor=bg)
+        fig.clear()
+        return buf.getvalue()

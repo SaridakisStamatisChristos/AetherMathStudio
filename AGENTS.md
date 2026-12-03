@@ -1,0 +1,2 @@
+# Engineering contract
+Follow the master handoff. Preserve strict scene validation, expression whitelist, finite masks, deterministic computation, shared CPU rendering and offline runtime. No raw eval/exec or CAS text parsing. No unrestricted HTTP paths. Independent oracles, scoped checks during development, final Windows/Ubuntu matrix before release. Never infer proof from finite plots or claim unobserved evidence. No unapproved merge or license change. Stop at F; G–L remain future scope.
