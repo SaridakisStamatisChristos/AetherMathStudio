@@ -32,6 +32,6 @@ s=scenes["cellular-glider"];r=compute_scene(s);checkpoint=aetherlife_checkpoint(
 state=restore(checkpoint)
 from aethermathstudio.discrete import life_step as studio_step
 # Compare independent consumer transition with the studio's exact transition.
-field=state.cells if hasattr(state,"cells") else state.grid
-np.testing.assert_array_equal(life_step(field),studio_step(field))
+field=state.arrays["field"];cfg=state.cfg
+np.testing.assert_array_equal(life_step(field,cfg["birth"],cfg["survival"],cfg["boundary"]),studio_step(field,cfg["birth"],cfg["survival"],cfg["boundary"]))
 (out/"interop.json").write_bytes(canonical({"consumers":CONSUMERS,"verified":["Rendering validate_plan","Cartoon parse","Motion request and composition","Life restore and transition"],"scope":report["scope"]}))

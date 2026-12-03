@@ -3,7 +3,7 @@ import json,sys
 from pathlib import Path
 from .schema import validate_scene,RenderSpec
 from .core import compute_scene,canonical
-from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info,provenance
+from .workflows import export_bytes,payload,finite_data,Sweep,Timeline,sweep,animate,artifact_info,provenance,sweep_plot
 from .symbolic import symbolic
 
 def run(root,raw):
@@ -28,7 +28,7 @@ def run(root,raw):
         import csv,io
         b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics])
         for row in report["rows"]:w.writerow([row["index"],row["value"],row["status"],*(json.dumps(row["metrics"].get(k)) for k in spec.metrics)])
-        write("sweep.csv",b.getvalue().encode());summary=report
+        write("sweep.csv",b.getvalue().encode());write("comparison.png",sweep_plot(report));summary=report
     elif kind=="animation":
         t=Timeline.model_validate(raw["timeline"])
         video=raw.get("video",True)

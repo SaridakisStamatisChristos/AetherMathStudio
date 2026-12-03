@@ -47,7 +47,7 @@ def handoff(scene,path):
         (stage/"cartoon-screenplay.json").write_bytes(canonical(screenplay))
         (stage/"cast.json").write_bytes(canonical({"narrator":{"narrator":True,"voice":"af_heart","lang":"en-us"}}))
         if composition:
-            request={"version":1,"id":slug,"topic":"Mathematics: "+label,"seconds":12,"audience":"general","tone":"educational","style":"clean","language":"en-us","voice":"af_heart","backend":"cpu","profile":"draft","seed":s.seed,"content":"typography-v1","font":"arial","script":sentence+" "+second,"visuals":[{"at":sentence,"composition":composition}]}
+            request={"version":1,"id":slug,"topic":"Mathematics: "+label,"seconds":12,"audience":"general","tone":"educational","style":"clean","language":"en-us","voice":"af_heart","backend":"cpu","profile":"original","seed":s.seed%(2**31),"content":"typography-v1","font":"arial","script":sentence+" "+second,"visuals":[{"at":sentence,"composition":composition}]}
             (stage/"motion-request.json").write_bytes(canonical(request))
         report={"schema_version":1,"source":r.manifest,"figure":provenance(s,r,"png",stage/"figure.png",RenderSpec(width=1920,height=1080)),"consumer_revisions":CONSUMERS,"scope":{"AetherRendering":"narration storyboard; figure separate","AetherCartoonStudio":"narration screenplay; figure separate","AetherMotionStudio":"up to 24 actual sample points; not continuous curve" if composition else "unsupported native geometry; figure separate"},"artifacts":[artifact_info(p) for p in sorted(stage.iterdir())]}
         (stage/"manifest.json").write_bytes(canonical(report));stage.rename(path)

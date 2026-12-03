@@ -34,6 +34,10 @@ def draw_panel(fig,result,view,slot,scale):
             label=expr[j] if j<len(expr) else f"f{j+1}(x)"
             label=label[:60]+("…" if len(label)>60 else "")
             ax.plot(a["x"],a[key],color=COLORS[j],lw=1.8,label=label)
+    elif k=="sweep_comparison":
+        for j,label in enumerate(result.metrics["labels"]):ax.plot(a["x"],a["y"+str(j)],"o-",color=COLORS[j%len(COLORS)],label=label)
+        if not result.metrics["labels"]:ax.text(.5,.5,"No finite scalar metrics",transform=ax.transAxes,color=fg,ha="center")
+        ax.set_xlabel(result.metrics["parameter"]);ax.set_ylabel("Recorded metric (native units)")
     elif k in ("parametric_2d","parametric_3d","polar"):
         ax.plot(*(a[q] for q in "xyz" if q in a),color=COLORS[0],lw=1.8)
         if not is3:ax.set_aspect("equal",adjustable="box")

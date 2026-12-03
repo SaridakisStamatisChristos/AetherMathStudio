@@ -4,7 +4,8 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
 from pydantic import Field,model_validator
-from .schema import Model,Finite,Domain,Expr,REGISTRY
+from .schema import Model,Finite,Domain,Expr,REGISTRY,validate_scene
+from typing import Literal
 from .core import SceneResult,grid
 from .expression import compile_expression
 
@@ -66,5 +67,29 @@ def poisson(s,cancel):
         arrays["reference"]=ref;metrics["error_inf"]=float(np.max(abs(ref-u))) if np.isfinite(ref).all() else None
     return SceneResult(s.kind,s.title,arrays,"five-point negative Laplacian, sparse direct solve",["Reference expression is supplied, not proved. Zero Dirichlet boundaries."],metrics)
 
-REGISTRY.update({"heat":(Evolution,("x",),None),"wave":(Evolution,("x",),None),"poisson":(Poisson,("x","y"),None)})
-HANDLERS={"heat":evolution,"wave":evolution,"poisson":poisson}
+class Refinement(Model):
+    equation:Literal["heat","wave","poisson"]="heat"
+    base_intervals:int=Field(default=8,ge=4,le=16)
+    levels:int=Field(default=4,ge=2,le=4)
+    duration:float=Field(default=.1,gt=0,le=.2)
+
+def refinement(s,cancel):
+    m=s.typed_model();hs=[];errs=[];steps=[];ratios=[]
+    for level in range(m.levels):
+        if cancel():raise InterruptedError("Cancelled")
+        n=m.base_intervals*2**level;h=1/n
+        if m.equation=="poisson":
+            child=validate_scene({"id":"refinement","title":"Manufactured Poisson","kind":"poisson","model":{"resolution":n+1,"expressions":["2*pi^2*sin(pi*x)*sin(pi*y)","sin(pi*x)*sin(pi*y)"]}})
+            r=poisson(child,cancel);error=r.metrics["error_inf"];step=0;ratio=0.
+        else:
+            step=max(2,math.ceil(m.duration/(.4*h*h if m.equation=="heat" else .4*h)))
+            child=validate_scene({"id":"refinement","title":"Manufactured evolution","kind":m.equation,"model":{"resolution":n+1,"steps":step,"duration":m.duration,"expressions":["sin(pi*x)"]}})
+            r=evolution(child,cancel);x=r.arrays["x"]
+            exact=np.sin(np.pi*x)*(np.exp(-np.pi**2*m.duration) if m.equation=="heat" else np.cos(np.pi*m.duration))
+            error=float(np.max(np.abs(r.arrays["slice"]-exact)));ratio=r.metrics["cfl"]
+        hs.append(h);errs.append(error);steps.append(step);ratios.append(ratio)
+    orders=[float(np.log2(a/b)) if a>0 and b>0 else None for a,b in zip(errs,errs[1:])]
+    return SceneResult(s.kind,s.title,{"h":np.array(hs),"error":np.array(errs),"steps":np.array(steps),"cfl":np.array(ratios)},"Manufactured sine-mode grid refinement",["Observed orders are evidence for this manufactured problem, not a general convergence proof."],{"equation":m.equation,"orders":orders,"boundary":"zero Dirichlet","error_norm":"L infinity"})
+
+REGISTRY.update({"pde_convergence":(Refinement,(),None),"heat":(Evolution,("x",),None),"wave":(Evolution,("x",),None),"poisson":(Poisson,("x","y"),None)})
+HANDLERS={"pde_convergence":refinement,"heat":evolution,"wave":evolution,"poisson":poisson}

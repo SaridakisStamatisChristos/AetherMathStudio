@@ -64,6 +64,7 @@ def estimate_work(s):
     if s.kind in ("mandelbrot","julia"):return m.width*m.height*m.iterations
     if s.kind=="ode":return m.steps*len(m.initial)*8
     if s.kind in ("heat","wave"):return m.resolution*(m.steps+1)
+    if s.kind=="pde_convergence":return 5_000_000*m.levels
     if s.kind=="cellular":return m.width*m.height*(m.steps+1)*8
     if s.kind=="panels":return sum(estimate_work(validate_scene(p)) for p in m.panels)
     if s.kind=="extension":return estimate_work(validate_scene(m.base_scene))
@@ -126,6 +127,19 @@ def sweep(spec,cancel=lambda:False,progress=lambda done,total:None):
         row["elapsed_seconds"]=time.perf_counter()-start;rows.append(row);progress(i+1,len(spec.values))
     return {"spec":spec.model_dump(mode="json"),"seed_strategy":"fixed per run","rows":rows}
 
+def sweep_plot(report):
+    from .core import SceneResult
+    from .schema import View
+    rows=report["rows"];arrays={"x":np.array([r["value"] for r in rows],dtype=float)}
+    names=[]
+    for metric in report["spec"]["metrics"]:
+        vals=[r["metrics"].get(metric) if r["status"]=="success" else None for r in rows]
+        if any(isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) for v in vals):
+            names.append(metric)
+            arrays["y"+str(len(names)-1)]=np.array([v if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) else np.nan for v in vals],dtype=float)
+    result=SceneResult("sweep_comparison","Parameter sweep comparison",arrays,"Recorded scalar metrics",metrics={"labels":names,"parameter":report["spec"]["parameter"]})
+    return render_scene(result,View(),RenderSpec(width=1000,height=620))
+
 def publish_sweep(spec,path):
     path=Path(path)
     if path.exists():raise FileExistsError(path)
@@ -137,6 +151,7 @@ def publish_sweep(spec,path):
         b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics,"data_sha256"])
         for row in report["rows"]:w.writerow([row["index"],row["value"],row["status"],*(json.dumps(row["metrics"].get(k)) for k in spec.metrics),row.get("data_sha256","")])
         (stage/"report.csv").write_text(b.getvalue(),encoding="utf-8")
+        (stage/"comparison.png").write_bytes(sweep_plot(report))
         stage.rename(path)
     return report
 
