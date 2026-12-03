@@ -1,0 +1,46 @@
+{
+  "id": "textbook-calculus",
+  "kind": "panels",
+  "title": "Textbook plate — derivative and area",
+  "model": {
+    "columns": 2,
+    "panels": [
+      {
+        "id": "d",
+        "kind": "calculus",
+        "title": "Tangent to x²",
+        "model": {
+          "expressions": [
+            "x^2"
+          ],
+          "x_domain": [
+            -1,
+            2
+          ],
+          "point": 1
+        },
+        "view": {
+          "theme": "paper"
+        }
+      },
+      {
+        "id": "q",
+        "kind": "quadrature",
+        "title": "Integration refinement",
+        "model": {
+          "expressions": [
+            "x^2"
+          ],
+          "exact": 0.3333333333333333
+        },
+        "view": {
+          "theme": "paper"
+        }
+      }
+    ]
+  },
+  "view": {
+    "theme": "paper"
+  },
+  "description": "Two independent scientific panels, vector output via the shared renderer."
+}

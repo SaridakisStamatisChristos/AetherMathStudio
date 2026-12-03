@@ -41,6 +41,12 @@ class View(Model):
     equal: bool=False
     azimuth: Annotated[float,Field(ge=-360,le=360)]=-60
     elevation: Annotated[float,Field(ge=-90,le=90)]=30
+    annotations:tuple[Annotated[str,Field(max_length=180)],...]=Field(default=(),max_length=16)
+    annotation_index:int=Field(default=0,ge=0,le=16)
+    @model_validator(mode="after")
+    def annotation_bounds(self):
+        if self.annotation_index>len(self.annotations):raise ValueError("Annotation index outside list")
+        return self
 
 class Curves(Model):
     expressions: tuple[Expr,...]=Field(min_length=1,max_length=8)
@@ -75,7 +81,7 @@ class SceneSpec(Model):
     def check(self):
         from .expression import compile_expression
         if self.kind not in REGISTRY:
-            from . import science, advanced, topology_lab, pde, discrete  # register domain models lazily
+            from . import science, advanced, topology_lab, pde, discrete, authoring  # register domain models lazily
         if self.kind not in REGISTRY: raise ValueError("Unknown scene kind")
         names=tuple(p.name for p in self.parameters)
         if len(set(names))!=len(names): raise ValueError("Duplicate parameter")
