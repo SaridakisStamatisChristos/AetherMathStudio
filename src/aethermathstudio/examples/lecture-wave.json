@@ -1,0 +1,45 @@
+{
+  "id": "lecture-wave",
+  "kind": "panels",
+  "title": "Lecture plate — waves and spectrum",
+  "model": {
+    "columns": 2,
+    "panels": [
+      {
+        "id": "f",
+        "kind": "fourier",
+        "title": "Harmonics",
+        "model": {
+          "expressions": [
+            "sin(x)+.4*cos(5*x)"
+          ],
+          "harmonics": 3
+        },
+        "view": {
+          "theme": "cinematic"
+        }
+      },
+      {
+        "id": "w",
+        "kind": "wave",
+        "title": "Standing wave",
+        "model": {
+          "expressions": [
+            "sin(pi*x)",
+            "0"
+          ],
+          "duration": 1,
+          "steps": 400,
+          "resolution": 81
+        },
+        "view": {
+          "theme": "cinematic"
+        }
+      }
+    ]
+  },
+  "view": {
+    "theme": "cinematic"
+  },
+  "description": "Shared CPU render of two separately computed scenes for lecture use."
+}

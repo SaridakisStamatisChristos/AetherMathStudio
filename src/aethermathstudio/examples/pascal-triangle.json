@@ -1,0 +1,10 @@
+{
+  "id": "pascal-triangle",
+  "kind": "combinatorics",
+  "title": "Pascal triangle",
+  "model": {
+    "mode": "pascal",
+    "terms": 22
+  },
+  "description": "Exact binomial coefficients; logarithmic heatmap."
+}

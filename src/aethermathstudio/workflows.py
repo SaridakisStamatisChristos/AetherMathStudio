@@ -41,15 +41,33 @@ def export_bytes(s,r,fmt,render=None):
 def artifact_info(p):
     p=Path(p);return {"path":p.name,"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
 
+def provenance(s,r,fmt,path,render=None):
+    import matplotlib
+    spec=render or RenderSpec()
+    return {"result":r.manifest,"artifact":artifact_info(path),"scene":s.model_dump(mode="json"),
+        "format":fmt,"render":spec.model_dump(mode="json") if fmt in ("png","svg","pdf") else None,
+        "renderer":{"name":"Matplotlib/Agg","version":matplotlib.__version__},"diagnostics":r.diagnostics,
+        "metrics":r.metrics}
+
 def export(s,fmt,path,render=None):
     r=compute_scene(s);path=Path(path)
+    if path.with_suffix(path.suffix+'.manifest.json').exists():raise FileExistsError('Export manifest exists')
     atomic_write(path,export_bytes(s,r,fmt,render))
-    return {"result":r.manifest,"artifact":artifact_info(path)}
+    report=provenance(s,r,fmt,path,render)
+    try:atomic_write(path.with_suffix(path.suffix+'.manifest.json'),canonical(report))
+    except BaseException:
+        path.unlink();raise
+    return report
 
 def estimate_work(s):
     m=s.typed_model()
     if s.kind in ("mandelbrot","julia"):return m.width*m.height*m.iterations
     if s.kind=="ode":return m.steps*len(m.initial)*8
+    if s.kind in ("heat","wave"):return m.resolution*(m.steps+1)
+    if s.kind=="pde_convergence":return 5_000_000*m.levels
+    if s.kind=="cellular":return m.width*m.height*(m.steps+1)*8
+    if s.kind=="panels":return sum(estimate_work(validate_scene(p)) for p in m.panels)
+    if s.kind=="extension":return estimate_work(validate_scene(m.base_scene))
     if hasattr(m,"resolution"):return m.resolution**2
     return getattr(m,"samples",1000)
 
@@ -70,15 +88,15 @@ def changed(s,name,value):
     raw=s.model_dump(mode="json")
     if name.startswith("view."):
         key=name.split(".",1)[1]
-        if key not in ("azimuth","elevation"):raise ValueError("Unsupported view track")
-        raw["view"][key]=value
+        if key not in ("azimuth","elevation","annotation_index"):raise ValueError("Unsupported view track")
+        raw["view"][key]=int(value) if key=="annotation_index" and value==int(value) else value
     elif name.startswith("model."):
         key=name.split(".",1)[1]
         if key in ("c_real","c_imag") and s.kind=="julia":
             c=list(s.typed_model().c);c[0 if key=="c_real" else 1]=value;raw["model"]["c"]=c
             return validate_scene(raw)
-        if key not in ("point","rectangles","blend"):raise ValueError("Unsupported model track")
-        raw["model"][key]=int(value) if key=="rectangles" and value==int(value) else value
+        if key not in ("point","rectangles","blend","frame","step"):raise ValueError("Unsupported model track")
+        raw["model"][key]=int(value) if key in ("rectangles","step") and value==int(value) else value
     else:
         p=next((p for p in raw["parameters"] if p["name"]==name),None)
         if p is None:raise ValueError("Unknown parameter")
@@ -109,6 +127,19 @@ def sweep(spec,cancel=lambda:False,progress=lambda done,total:None):
         row["elapsed_seconds"]=time.perf_counter()-start;rows.append(row);progress(i+1,len(spec.values))
     return {"spec":spec.model_dump(mode="json"),"seed_strategy":"fixed per run","rows":rows}
 
+def sweep_plot(report):
+    from .core import SceneResult
+    from .schema import View
+    rows=report["rows"];arrays={"x":np.array([r["value"] for r in rows],dtype=float)}
+    names=[]
+    for metric in report["spec"]["metrics"]:
+        vals=[r["metrics"].get(metric) if r["status"]=="success" else None for r in rows]
+        if any(isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) for v in vals):
+            names.append(metric)
+            arrays["y"+str(len(names)-1)]=np.array([v if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) else np.nan for v in vals],dtype=float)
+    result=SceneResult("sweep_comparison","Parameter sweep comparison",arrays,"Recorded scalar metrics",metrics={"labels":names,"parameter":report["spec"]["parameter"]})
+    return render_scene(result,View(),RenderSpec(width=1000,height=620))
+
 def publish_sweep(spec,path):
     path=Path(path)
     if path.exists():raise FileExistsError(path)
@@ -120,6 +151,7 @@ def publish_sweep(spec,path):
         b=io.StringIO();w=csv.writer(b);w.writerow(["index","value","status",*spec.metrics,"data_sha256"])
         for row in report["rows"]:w.writerow([row["index"],row["value"],row["status"],*(json.dumps(row["metrics"].get(k)) for k in spec.metrics),row.get("data_sha256","")])
         (stage/"report.csv").write_text(b.getvalue(),encoding="utf-8")
+        (stage/"comparison.png").write_bytes(sweep_plot(report))
         stage.rename(path)
     return report
 
@@ -150,7 +182,7 @@ class Timeline(Model):
         for t in self.tracks:
             if t.keyframes[0].time!=0 or t.keyframes[-1].time!=self.duration:raise ValueError("Track must cover timeline")
             for k in t.keyframes:changed(self.scene,t.property,k.value)
-            if t.property=="model.rectangles" and t.interpolation!="step":raise ValueError("Integer refinement needs step interpolation")
+            if t.property in ("model.rectangles","model.step","view.annotation_index") and t.interpolation!="step":raise ValueError("Integer refinement needs step interpolation")
         return self
     def at(self,time):
         if not 0<=time<=self.duration:raise ValueError("Timeline time out of range")

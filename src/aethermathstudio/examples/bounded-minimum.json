@@ -1,0 +1,11 @@
+{
+  "id": "bounded-minimum",
+  "kind": "optimization",
+  "title": "Bounded scalar optimization",
+  "model": {
+    "expressions": [
+      "(x-1.25)^2+0.5"
+    ]
+  },
+  "description": "Compare the candidate and endpoint values; not a global certificate."
+}

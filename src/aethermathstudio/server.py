@@ -25,6 +25,7 @@ class JobRequest(Model):
     timeline:Timeline|None=None
     video:bool=True
     time:float=Field(default=0,ge=0,allow_inf_nan=False)
+    value:float=Field(default=1,ge=-1e100,le=1e100,allow_inf_nan=False)
     expression:str|None=Field(default=None,max_length=2048)
     variable:str="x"
     operation:Literal["simplify","differentiate","integrate","substitute"]="differentiate"
@@ -52,7 +53,7 @@ class LocalBoundary:
                   (b"x-content-type-options",b"nosniff"),(b"cache-control",b"no-store")]
             await send(message)
         async def reject(status,message):
-            await JSONResponse({"error":message},status)(scope,receive,secured)
+            await JSONResponse({"error":message,"error_code":{400:"invalid_json",403:"local_boundary",413:"request_limit",415:"unsupported_media"}.get(status,"request_failure")},status)(scope,receive,secured)
         if headers.get("host") not in self.hosts:return await reject(403,"Invalid Host")
         if headers.get("origin") and headers["origin"] not in self.origins:return await reject(403,"Invalid Origin")
         replay=receive
@@ -111,10 +112,12 @@ def create_app(root,port=8765):
     def gallery():return [s.model_dump(mode="json")|{"model":s.typed_model().model_dump(mode="json")} for s in presets()]
     @app.get("/api/capabilities")
     def capabilities():
-        import shutil
-        return {"ffmpeg":bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),"formats":["png","svg","pdf","csv","json","npz"],"queue_limit":4}
+        import shutil,importlib.util
+        return {"research_available":importlib.util.find_spec("ripser") is not None,"native_installed":importlib.util.find_spec("numba") is not None,"ffmpeg":bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),"formats":["png","svg","pdf","csv","json","npz"],"queue_limit":4}
     @app.post("/api/validate")
     def validate(scene:SceneSpec):return scene.model_dump(mode="json")
+    @app.post("/api/timeline/validate")
+    def timeline_validate(timeline:Timeline):return timeline.model_dump(mode="json")
     @app.post("/api/jobs",status_code=202)
     def submit(job:JobRequest):
         try:return jobs.submit(job.model_dump(mode="json",exclude_none=True))

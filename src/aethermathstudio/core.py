@@ -19,6 +19,7 @@ class SceneResult:
     diagnostics: list[str]=field(default_factory=list)
     metrics: dict=field(default_factory=dict)
     manifest: dict=field(default_factory=dict)
+    children:tuple=field(default_factory=tuple)
 
 def semantic_digest(arrays):
     h=hashlib.sha256()
@@ -92,7 +93,13 @@ def compute_scene(spec,*,cancel=lambda:False):
     if cancel(): raise InterruptedError("Cancelled")
     start=time.perf_counter()
     from .science import HANDLERS as science_handlers
-    handler=science_handlers.get(spec.kind,_plots)
+    from .advanced import HANDLERS as advanced_handlers
+    from .topology_lab import HANDLERS as topology_handlers
+    from .pde import HANDLERS as pde_handlers
+    from .discrete import HANDLERS as discrete_handlers
+    from .authoring import HANDLERS as authoring_handlers
+    from .extensions import HANDLERS as extension_handlers
+    handler=(science_handlers|advanced_handlers|topology_handlers|pde_handlers|discrete_handlers|authoring_handlers|extension_handlers).get(spec.kind,_plots)
     r=handler(spec,cancel)
     if cancel(): raise InterruptedError("Cancelled")
     invalid=sum(int((~np.isfinite(a)).sum()) for a in r.arrays.values())

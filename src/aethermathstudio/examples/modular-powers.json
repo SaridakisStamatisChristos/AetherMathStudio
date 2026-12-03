@@ -1,0 +1,11 @@
+{
+  "id": "modular-powers",
+  "kind": "modular",
+  "title": "Modular exponentiation and Bézout",
+  "model": {
+    "a": "17",
+    "b": "43",
+    "exponent": "13"
+  },
+  "description": "Exact integers, modular inverse if coprime."
+}

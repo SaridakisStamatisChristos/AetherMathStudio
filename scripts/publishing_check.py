@@ -37,3 +37,11 @@ long=animate(timeline(10,24,1280,720),out/"education-10s.mp4")
 elapsed=time.perf_counter()-start
 assert int(long["video"]["probe"]["nb_read_frames"])==240
 (out/"publishing.json").write_bytes(canonical({"exports":records,"demo_probe":probe,"education_probe":long["video"]["probe"],"education_seconds":elapsed,"education_frame_bytes":sum(x["bytes"] for x in long["frames"]),"frame_count":len(frame_manifest["frames"])}))
+
+for id in ("textbook-calculus","lecture-wave","pde-convergence","homology-tetrahedron","graph-paths","formula-polynomial"):
+    s=scenes[id];p=out/(id+".pdf");export(s,"pdf",p)
+    assert len(PdfReader(p).pages)==1
+    export(s,"png",out/(id+".png"),RenderSpec(width=1280,height=720))
+t=Timeline.model_validate(json.loads(Path("examples/heat-animation.json").read_text()))
+p=out/"heat-evolution.mp4";animate(t,p);assert int(probe_video(p)["nb_read_frames"])==12
+assert (out/"sweep"/"comparison.png").exists()

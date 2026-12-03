@@ -1,0 +1,15 @@
+{
+  "id": "wave-sine",
+  "kind": "wave",
+  "title": "Wave equation — standing wave",
+  "model": {
+    "expressions": [
+      "sin(pi*x)",
+      "0"
+    ],
+    "duration": 1,
+    "steps": 400,
+    "resolution": 81
+  },
+  "description": "Zero Dirichlet; CFL ≤ 1."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "fourier-spectrum",
+  "kind": "fourier",
+  "title": "Fourier spectrum and reconstruction",
+  "model": {
+    "expressions": [
+      "sin(x)+0.4*cos(5*x)"
+    ],
+    "harmonics": 3
+  },
+  "description": "Endpoint-excluded FFT with normalized amplitudes and truncated reconstruction."
+}

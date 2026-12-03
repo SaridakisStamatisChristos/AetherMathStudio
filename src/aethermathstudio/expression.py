@@ -62,7 +62,7 @@ class ExpressionIR:
                "min":sp.Min,"max":sp.Max,"real":sp.re,"imag":sp.im,"conj":sp.conjugate,"arg":sp.arg}
         def walk(n):
             op = n[0]
-            if op=="number": return sp.Rational(str(n[1]))
+            if op=="number": return sp.Rational(n[2])
             if op=="name": return names[n[1]] if n[1] in names else {"pi":sp.pi,"e":sp.E,"i":sp.I}[n[1]]
             if op=="neg": return -walk(n[1])
             if op=="pos": return walk(n[1])
@@ -102,7 +102,11 @@ def compile_expression(source, variables=("x",), complex_mode=False):
             try: value=float(n.value)
             except OverflowError as e: raise ValueError("Literal overflow") from e
             if not math.isfinite(value) or abs(value)>1e100: raise ValueError("Literal magnitude limit")
-            return ("number",value)
+            literal=ast.get_source_segment(normalized,n)
+            if literal is None or len(literal)>128:raise ValueError("Literal digit budget")
+            parts=re.split("[eE]",literal)
+            if len(parts)==2 and abs(int(parts[1]))>400:raise ValueError("Literal exponent budget")
+            return ("number",value,literal)
         if isinstance(n,ast.Name) and (n.id in variables or n.id in ("pi","e") or (complex_mode and n.id=="i")):
             return ("name",n.id)
         if isinstance(n,ast.UnaryOp) and type(n.op) in (ast.UAdd,ast.USub):

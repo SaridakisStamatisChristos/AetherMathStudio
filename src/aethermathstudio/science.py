@@ -128,10 +128,16 @@ def calculus(s,cancel):
     a=m.point;h=m.h; left,right=m.x_domain
     v=float(f(a)); diagnostics=["Sampled trapezoid estimates; no certification of improper convergence."]
     deriv=None
-    if left<a-h and a+h<right:
+    if left<=a-h and a+h<=right:
         dl=float((f(a)-f(a-h))/h);dr=float((f(a+h)-f(a))/h)
         if np.isfinite([dl,dr]).all() and abs(dl-dr)<=max(1e-3,1e-2*max(abs(dl),abs(dr))):deriv=(dl+dr)/2
-    else: diagnostics.append("Tangent needs two-sided neighborhood.")
+    elif a==left and a+2*h<=right:
+        d=float((-3*f(a)+4*f(a+h)-f(a+2*h))/(2*h))
+        if math.isfinite(d):deriv=d;diagnostics.append("Right one-sided derivative at domain boundary.")
+    elif a==right and a-2*h>=left:
+        d=float((3*f(a)-4*f(a-h)+f(a-2*h))/(2*h))
+        if math.isfinite(d):deriv=d;diagnostics.append("Left one-sided derivative at domain boundary.")
+    else: diagnostics.append("Tangent needs a resolved neighborhood.")
     if deriv is None:diagnostics.append("No accepted derivative: nonsmooth, boundary or nonfinite evidence.")
     metrics={"derivative":deriv,"signed_integral":None,"area":None,"estimated_error":None}
     arrays={"x":x,"y":y}

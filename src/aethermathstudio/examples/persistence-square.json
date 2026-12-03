@@ -1,0 +1,26 @@
+{
+  "id": "persistence-square",
+  "kind": "persistence",
+  "title": "Vietoris–Rips persistence of a square",
+  "model": {
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ]
+  },
+  "description": "Optional Ripser backend. A square has a one-dimensional bar from edge length 1 to diagonal length √2."
+}
